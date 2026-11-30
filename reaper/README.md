@@ -96,6 +96,9 @@ ln -sfn ~/dotfiles/reaper/Scripts/Empire ~/Library/Application\ Support/REAPER/S
   folder stays on 1/2. The list is the whole set, so applying again replaces earlier
   fixes. `mix_fix.py report` says per fix how far the protected track stands out from the
   fixed one in that band, and what the fixed track lost elsewhere. Tests: `test_mix_fix.py`.
+- `empire_sketch/promo_clips.py` renders 15 s and 30 s promo videos of a finished song
+  (its loudest stretches over the cover art, 9x16, 4x5 and 1x1) for the Music Campaign
+  workflow. Tests: `python3 empire_sketch/test_promo_clips.py`.
 - `empire_sketch/check_sketch.py` checks a sketch, installs it and builds it in the
   REAPER that's open (never starting one), waiting for Empire Build Sketch to log it;
   `empire_sketch/read_master.py` turns a saved master into facts per section. The
