@@ -330,16 +330,46 @@ function core.accepted_setup_file(root, run_id, stage)
 end
 
 -- Checks one empire.setup/v1 document. Returns it or nil and a message.
+local function good_tempo(tempo)
+  return type(tempo) == "number" and tempo >= 20 and tempo <= 960
+end
+
+local function good_meter(ts)
+  return type(ts) == "table" and math.type(ts[1]) == "integer" and ts[1] >= 1 and ts[1] <= 64
+    and core.index_of({ 1, 2, 4, 8, 16, 32, 64 }, ts[2]) ~= nil
+end
+
+-- A section's tempo and time signature: its own where it sets them, else the song's.
+function core.section_meter(setup, section)
+  local ts = section.time_signature or setup.time_signature
+  return section.tempo or setup.tempo, ts[1], ts[2]
+end
+
+-- Quarter notes in a bar of num/den.
+function core.bar_qn(num, den)
+  return num * 4 / den
+end
+
+-- The tempo and time signature markers a layout needs: one at a section's first
+-- bar (from 0) when its tempo or meter differs from the section before. firsts
+-- holds each section's first bar.
+function core.tempo_markers(setup, firsts)
+  local out, last = {}, nil
+  for i, section in ipairs(setup.sections) do
+    local tempo, num, den = core.section_meter(setup, section)
+    local key = string.format("%s %d/%d", tostring(tempo), num, den)
+    if key ~= last then out[#out + 1] = { bar = firsts[i], tempo = tempo, num = num, den = den } end
+    last = key
+  end
+  return out
+end
+
 function core.check_setup(doc)
   if type(doc) ~= "table" or doc.schema ~= "empire.setup/v1" then
     return nil, "not an empire.setup/v1 file"
   end
-  if type(doc.tempo) ~= "number" or doc.tempo < 20 or doc.tempo > 960 then return nil, "bad tempo" end
-  local ts = doc.time_signature
-  if type(ts) ~= "table" or math.type(ts[1]) ~= "integer" or ts[1] < 1 or ts[1] > 64
-    or not core.index_of({ 1, 2, 4, 8, 16, 32, 64 }, ts[2]) then
-    return nil, "bad time signature"
-  end
+  if not good_tempo(doc.tempo) then return nil, "bad tempo" end
+  if not good_meter(doc.time_signature) then return nil, "bad time signature" end
   if not core.index_of(core.KEYS, doc.key) then return nil, "unknown key " .. tostring(doc.key) end
   if not core.index_of(core.SCALES, doc.scale) then return nil, "unknown scale " .. tostring(doc.scale) end
   if type(doc.sections) ~= "table" or #doc.sections == 0 then return nil, "no sections" end
@@ -347,6 +377,10 @@ function core.check_setup(doc)
     if type(section) ~= "table" or type(section.name) ~= "string" or section.name == ""
       or math.type(section.bars) ~= "integer" or section.bars < 1 then
       return nil, "section " .. i .. " needs a name and whole bars"
+    end
+    if section.tempo ~= nil and not good_tempo(section.tempo) then return nil, "section " .. i .. ": bad tempo" end
+    if section.time_signature ~= nil and not good_meter(section.time_signature) then
+      return nil, "section " .. i .. ": bad time signature"
     end
   end
   if type(doc.tracks) ~= "table" then return nil, "no tracks" end
@@ -368,10 +402,20 @@ end
 
 function core.setup_summary(doc)
   local _, bars = core.section_bars(doc)
-  local bar_qn = doc.time_signature[1] * 4 / doc.time_signature[2]
-  local seconds = math.floor(bars * bar_qn * 60 / doc.tempo + 0.5)
+  local exact = 0
+  for _, section in ipairs(doc.sections) do
+    local tempo, num, den = core.section_meter(doc, section)
+    exact = exact + section.bars * core.bar_qn(num, den) * 60 / tempo
+  end
+  local seconds = math.floor(exact + 0.5)
   local form = {}
-  for i, section in ipairs(doc.sections) do form[i] = section.name .. " " .. section.bars end
+  for i, section in ipairs(doc.sections) do
+    form[i] = section.name .. " " .. section.bars
+    if section.tempo or section.time_signature then
+      local tempo, num, den = core.section_meter(doc, section)
+      form[i] = form[i] .. string.format(" (%d/%d, %s)", num, den, core.json_encode(tempo))
+    end
+  end
   return {
     string.format("Tempo %s   %d/%d   %s %s", core.json_encode(doc.tempo),
       doc.time_signature[1], doc.time_signature[2], doc.key, doc.scale),
@@ -405,6 +449,11 @@ function core.check_sketch(doc)
   if doc.ppq ~= 960 then return nil, "ppq must be 960" end
   if math.type(doc.loop_bars) ~= "integer" or doc.loop_bars < 1 then return nil, "bad loop_bars" end
   if math.type(doc.options) ~= "integer" or doc.options < 1 or doc.options > 26 then return nil, "bad options" end
+  for i, section in ipairs(doc.setup.sections) do
+    if section.loop_bars ~= nil and (math.type(section.loop_bars) ~= "integer" or section.loop_bars < 1) then
+      return nil, "section " .. i .. ": bad loop_bars"
+    end
+  end
   if type(doc.parts) ~= "table" or #doc.parts == 0 then return nil, "no parts" end
   local sections, parts = {}, {}
   for _, section in ipairs(doc.setup.sections) do sections[section.name] = true end
@@ -432,9 +481,34 @@ function core.option_lane(option, options)
   return lane
 end
 
--- The section (from 1) a sketch bar (from 0) falls in; one loop per section.
-function core.sketch_section(bar, loop_bars, count)
-  return math.max(1, math.min(count, bar // loop_bars + 1))
+-- A sketch section's clip length in bars: its own, or the sketch's.
+function core.loop_bars(doc, section)
+  return section.loop_bars or doc.loop_bars
+end
+
+-- Where each section's loop starts on a sketch's board (bars from 0, one loop
+-- per section), and the bar after the last.
+function core.sketch_starts(doc)
+  local starts, bar = {}, 0
+  for i, section in ipairs(doc.setup.sections) do
+    starts[i] = bar
+    bar = bar + core.loop_bars(doc, section)
+  end
+  return starts, bar
+end
+
+-- The section (from 1) a sketch bar (from 0) falls in. starts is a list from
+-- sketch_starts, or, for a sketch built before sections had their own clip
+-- length, the one loop_bars every section used, with the section count.
+function core.sketch_section(bar, starts, count)
+  if type(starts) == "number" then
+    return math.max(1, math.min(count, bar // starts + 1))
+  end
+  local found = 1
+  for i, first in ipairs(starts) do
+    if bar >= first then found = i end
+  end
+  return found
 end
 
 -- A click launches a clip for its own track and section only. clips: { track,

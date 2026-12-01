@@ -179,6 +179,35 @@ check("lane A", core.option_lane("A", 3), 0); check("lane C", core.option_lane("
 check("first bar of second section", core.sketch_section(8, 8, 6), 2)
 check("end of first section", core.sketch_section(7, 8, 6), 1)
 check("past the end", core.sketch_section(99, 8, 6), 6)
+
+-- sections with their own tempo, time signature and clip length
+local function odd_sketch()
+  local d = sketch_doc()
+  d.setup.sections[1].time_signature, d.setup.sections[1].tempo, d.setup.sections[1].loop_bars = { 5, 4 }, 110, 4
+  d.setup.sections[3].time_signature = { 3, 4 }
+  return d
+end
+check("odd sketch", core.check_sketch(odd_sketch()) ~= nil, true)
+check("section bad meter", bad_sketch(function(d) d.setup.sections[1].time_signature = { 5, 3 } end), nil)
+check("section bad tempo", bad_sketch(function(d) d.setup.sections[1].tempo = 5 end), nil)
+check("section bad loop", bad_sketch(function(d) d.setup.sections[1].loop_bars = 0 end), nil)
+local t, n, dn = core.section_meter(odd_sketch().setup, odd_sketch().setup.sections[1])
+check("section meter", string.format("%s %d/%d", t, n, dn), "110 5/4")
+t, n, dn = core.section_meter(odd_sketch().setup, odd_sketch().setup.sections[2])
+check("song meter by default", string.format("%s %d/%d", t, n, dn), "142 4/4")
+local board, board_end = core.sketch_starts(odd_sketch())
+check("board starts", table.concat(board, ","), "0,4,12"); check("board end", board_end, 20)
+check("board section by list", core.sketch_section(3, board), 1)
+check("board section 2", core.sketch_section(4, board), 2)
+check("board section 3", core.sketch_section(19, board), 3)
+local marks = core.tempo_markers(odd_sketch().setup, { 0, 16, 48 })
+check("a marker per change", #marks, 3)
+check("marker 2", string.format("%d %s %d/%d", marks[2].bar, marks[2].tempo, marks[2].num, marks[2].den), "16 142 4/4")
+check("marker 3", string.format("%d %d/%d", marks[3].bar, marks[3].num, marks[3].den), "48 3/4")
+check("no marker without a change", #core.tempo_markers(setup_doc(), { 0, 16, 48 }), 1)
+local odd = core.setup_summary(odd_sketch().setup)
+-- 16 bars of 5/4 at 110 (43.6 s) + 32 of 4/4 at 142 (54.1 s) + 80 of 3/4 at 142 (101.4 s)
+check("summary with meters", odd[2], "Intro 16 (5/4, 110), Drop 32, Outro 80 (3/4, 142) (128 bars, about 3:19)")
 local launched = core.launch_mutes({
   { track = "a", section = 1, selected = false }, { track = "a", section = 1, selected = true },
   { track = "a", section = 2, selected = false }, { track = "a", section = 2, selected = false },

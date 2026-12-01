@@ -50,6 +50,35 @@ def is_int(v):
     return isinstance(v, int) and not isinstance(v, bool)
 
 
+def good_tempo(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and 20 <= v <= 960
+
+
+def good_meter(ts):
+    return (isinstance(ts, list) and len(ts) == 2 and all(is_int(x) for x in ts)
+            and 1 <= ts[0] <= 64 and ts[1] in (1, 2, 4, 8, 16))
+
+
+def meter(doc, section):
+    """A section's tempo, time signature, clip length in bars and bar length in
+    ticks: its own where it sets them, otherwise the song's."""
+    setup = doc["setup"]
+    ts = section.get("time_signature") or setup["time_signature"]
+    loop = section.get("loop_bars") or doc["loop_bars"]
+    return section.get("tempo") or setup["tempo"], ts, loop, ts[0] * 3840 // ts[1]
+
+
+def meter_line(doc):
+    """One line naming each section's meter, tempo and clip length, when any
+    section sets its own."""
+    sections = doc["setup"]["sections"]
+    if not any(k in s for s in sections for k in ("tempo", "time_signature", "loop_bars")):
+        return None
+    seen = [meter(doc, s)[:3] for s in sections]
+    return "sections: " + ", ".join(f"{s['name']} {ts[0]}/{ts[1]} at {t:g} BPM, {lb}-bar clips"
+                                    for s, (t, ts, lb) in zip(doc["setup"]["sections"], seen))
+
+
 def problems(doc):
     out = []
     if not isinstance(doc, dict) or doc.get("schema") != "empire.sketch/v1":
@@ -59,11 +88,10 @@ def problems(doc):
         return ["setup isn't an empire.setup/v1 block"]
     if doc.get("ppq") != 960:
         out.append("ppq must be 960")
-    tempo = setup.get("tempo")
-    if not isinstance(tempo, (int, float)) or tempo <= 0:
-        out.append("bad tempo")
-    if setup.get("time_signature") != [4, 4]:
-        out.append("only 4/4 is supported for now")
+    if not good_tempo(setup.get("tempo")):
+        out.append("bad tempo: a number of BPM from 20 to 960")
+    if not good_meter(setup.get("time_signature")):
+        return out + ["bad time_signature: [beats, note value], e.g. [5, 4] or [7, 8]"]
     if setup.get("key") not in ROOTS:
         out.append(f"unknown key {setup.get('key')}")
     if setup.get("scale") not in SCALES:
@@ -78,9 +106,19 @@ def problems(doc):
     sections = [s.get("name") for s in setup.get("sections", [])]
     if not sections or len(set(sections)) != len(sections) or not all(sections):
         out.append("sections need unique names")
+    bad_meter = []
     for s in setup.get("sections", []):
         if not is_int(s.get("bars")) or s["bars"] < 1:
             out.append(f"section {s.get('name')}: bad bars")
+        if "tempo" in s and not good_tempo(s["tempo"]):
+            bad_meter.append(f"section {s.get('name')}: bad tempo")
+        if "time_signature" in s and not good_meter(s["time_signature"]):
+            bad_meter.append(f"section {s.get('name')}: bad time_signature")
+        if "loop_bars" in s and (not is_int(s["loop_bars"]) or s["loop_bars"] < 1):
+            bad_meter.append(f"section {s.get('name')}: bad loop_bars")
+    if bad_meter:
+        return out + bad_meter
+    loops = {s.get("name"): meter(doc, s) for s in setup.get("sections", [])}
     parts = [p.get("name") for p in doc.get("parts", [])]
     if not parts or len(set(parts)) != len(parts) or not all(parts):
         out.append("parts need unique names")
@@ -91,13 +129,13 @@ def problems(doc):
         harmony = {}
     for name in sections:
         chords = harmony.get(name)
-        if not isinstance(chords, list) or len(chords) != loop_bars:
-            out.append(f"harmony for {name}: needs {loop_bars} chords")
+        want = loops[name][2]
+        if not isinstance(chords, list) or len(chords) != want:
+            out.append(f"harmony for {name}: needs {want} chords, one a bar of its {want}-bar clips")
 
     in_key = None
     if setup.get("key") in ROOTS and setup.get("scale") in SCALES:
         in_key = {(ROOTS[setup["key"]] + i) % 12 for i in SCALES[setup["scale"]]}
-    loop_ticks = loop_bars * 3840
     seen = {}
     for clip in doc.get("clips", []):
         where = f"{clip.get('section')}/{clip.get('part')}/{clip.get('option')}"
@@ -118,13 +156,16 @@ def problems(doc):
             out.append(f"{where}: no notes")
             continue
         drums = clip.get("part") in drum_parts(doc)
+        _, ts, clip_bars, bar_ticks = loops.get(clip.get("section"), meter(doc, {}))
+        loop_ticks = clip_bars * bar_ticks
         for n in notes:
             if not (isinstance(n, list) and len(n) == 5 and all(is_int(x) for x in n)):
                 out.append(f"{where}: a note isn't [start, pitch, channel, length, velocity] in whole numbers")
                 break
             start, pitch, channel, length, velocity = n
             if start < 0 or length <= 0 or start + length > loop_ticks:
-                out.append(f"{where}: note at {start} doesn't fit the {loop_bars}-bar loop")
+                out.append(f"{where}: note at {start} doesn't fit the {clip_bars}-bar loop of "
+                           f"{ts[0]}/{ts[1]} ({loop_ticks} ticks)")
                 break
             if not (0 <= pitch <= 127 and 0 <= channel <= 15 and 1 <= velocity <= 127):
                 out.append(f"{where}: pitch, channel or velocity out of range at {start}")
@@ -161,8 +202,8 @@ def problems(doc):
 def warnings(doc):
     """Things worth looking at that don't stop the sketch being built."""
     out = []
-    loop_bars = doc["loop_bars"]
     for s in doc["setup"]["sections"]:
+        loop_bars = meter(doc, s)[2]
         if s["bars"] % loop_bars:
             out.append(f"{s['name']}: {s['bars']} bars isn't a whole number of {loop_bars}-bar loops")
     for section in {c["section"] for c in doc["clips"]}:
@@ -257,6 +298,8 @@ def main():
     for w in warnings(doc):
         print("WARNING " + w)
     print(f"ok: {len(doc['clips'])} clips, {len(doc['setup']['sections'])} sections, {len(doc['parts'])} parts")
+    if meter_line(doc):
+        print(meter_line(doc))
     if len(args) == 3:
         target = install(args[0], args[2])
         print("installed " + target)

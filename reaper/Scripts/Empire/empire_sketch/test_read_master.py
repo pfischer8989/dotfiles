@@ -135,9 +135,29 @@ def main():
             f.write(RPP)
         project = rm.parse_project(path)
     check("tempo", project["tempo"], 120.0)
-    check("no tempo changes", rm.analyse(project)["tempo_changes_ignored"], False)
-    changed = dict(project, tempo_points={120.0, 140.0})
-    check("tempo change", rm.analyse(changed)["tempo_changes_ignored"], True)
+    check("no tempo changes", rm.analyse(project)["changes"], False)
+    # Intro: 2 bars of 4/4 at 120 (4 s); Drop 2 from 4 s: 5/4 at 90, a bar is 4800 ticks
+    changed = dict(project, tempo_map=[(0.0, 120.0, False, [4, 4]), (4.0, 90.0, False, [5, 4])])
+    facts = rm.analyse(changed)
+    check("tempo change", facts["changes"], True)
+    drop = facts["sections"][1]
+    check("meter change: first bar", drop["first_bar"], 3)
+    check("meter change: meter and tempo", (drop["time_signature"], drop["tempo"]), ([5, 4], 90.0))
+    check("meter change: bars", drop["bars"], 1)
+    check("intro keeps 4/4", (facts["sections"][0]["time_signature"], facts["sections"][0]["bars"]), ([4, 4], 2))
+    check("heading names the meter", "5/4 at 90 BPM" in rm.to_markdown(facts), True)
+    tm = rm.TimeMap(120, [4, 4], [(0.0, 120.0, False, [4, 4]), (4.0, 90.0, False, [5, 4]), (8.0, 90.0, False, [3, 4])])
+    check("ticks after a tempo change", tm.ticks(6.0), 7680 + 2880)
+    check("a meter marker starts a bar", (tm.bar_at(13440)[0], tm.bar_at(13440 + 2880)[0]), (4, 5))
+    check("bar_tick", tm.bar_tick(5), 13440 + 2880)
+    ramp = rm.TimeMap(60, [4, 4], [(0.0, 60.0, True, None), (2.0, 120.0, False, None)])
+    check("linear ramp", (ramp.ticks(2.0), ramp.ramps), (2880, True))
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "t.RPP")
+        with open(path, "w") as f:
+            f.write(RPP.replace("  MARKER 1 0", "  <TEMPOENVEX\n    PT 0 120 1 262148 0 1\n    PT 4 90 1 327684 0 1\n  >\n  MARKER 1 0", 1))
+        check("tempo markers read", rm.parse_project(path)["tempo_map"],
+              [(0.0, 120.0, False, [4, 4]), (4.0, 90.0, False, [4, 5])])
     check("key state", project["state"]["KEY"], "C#")
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "q.RPP")

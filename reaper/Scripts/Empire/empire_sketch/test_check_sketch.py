@@ -58,6 +58,32 @@ bad("out of key", lambda d: d["clips"][2]["notes"][0].__setitem__(1, 38), "outsi
 bad("past the loop", lambda d: d["clips"][2]["notes"][0].__setitem__(0, 7680), "doesn't fit")
 bad("float", lambda d: d["clips"][2]["notes"][0].__setitem__(0, 0.5), "whole numbers")
 bad("drum note", lambda d: d["clips"][0]["notes"][0].__setitem__(1, 60), "General MIDI")
+
+
+# Sections with their own meter, tempo and clip length
+def five_four():
+    d = copy.deepcopy(labelled())
+    d["setup"]["sections"][0].update(time_signature=[5, 4], tempo=110, loop_bars=4)
+    d["harmony"]["Drop"] = ["C#", "D", "C#", "D"]
+    return d
+
+
+check("5/4 section", cs.problems(five_four()), [])
+d = five_four()
+d["clips"][2]["notes"][0][0] = 4 * 4800 - 240  # the last sixteenth of four 5/4 bars
+check("5/4 clip holds 4 bars of 4800 ticks", cs.problems(d), [])
+bad("past a 5/4 loop", lambda d: (d["setup"]["sections"][0].update(time_signature=[5, 4]),
+                                   d["clips"][2]["notes"][0].__setitem__(0, 2 * 4800)), "2-bar loop of 5/4")
+bad("harmony follows the section's clip length", lambda d: d["setup"]["sections"][0].update(loop_bars=4), "needs 4 chords")
+bad("bad section meter", lambda d: d["setup"]["sections"][0].update(time_signature=[5, 3]), "bad time_signature")
+bad("bad section tempo", lambda d: d["setup"]["sections"][0].update(tempo=0), "bad tempo")
+bad("bad song meter", lambda d: d["setup"].update(time_signature=[4]), "bad time_signature")
+check("7/8 is allowed", cs.problems((lambda d: (d["setup"].update(time_signature=[7, 8]), d)[1])(copy.deepcopy(labelled()))), [])
+check("meter line", cs.meter_line(five_four()), "sections: Drop 5/4 at 110 BPM, 4-bar clips")
+check("no meter line when uniform", cs.meter_line(labelled()), None)
+check("loop warning uses the section's clip length",
+      "Drop: 6 bars isn't a whole number of 4-bar loops"
+      in cs.warnings((lambda d: (d["setup"]["sections"][0].update(bars=6), d)[1])(five_four())), True)
 bad("no label", lambda d: d["clips"][0].pop("label"), "no label")
 bad("identical", lambda d: d["clips"][3].update(notes=d["clips"][2]["notes"]), "identical")
 same = doc()

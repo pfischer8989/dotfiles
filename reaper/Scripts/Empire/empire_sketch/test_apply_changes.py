@@ -39,8 +39,23 @@ def plan(*changes):
     return ac.make_plan(project(), SKETCH, list(changes))
 
 
-check("sections", ac.song_sections(project()), [{"name": "Verse", "first_bar": 1, "bars": 4},
-                                                {"name": "Hook", "first_bar": 5, "bars": 4}])
+check("sections", ac.song_sections(project()), [{"name": "Verse", "first_bar": 1, "bars": 4, "start": 0, "bar_ticks": 3840},
+                                                {"name": "Hook", "first_bar": 5, "bars": 4, "start": 15360, "bar_ticks": 3840}])
+
+# Hook in 3/4 at 90 from 8 s: a bar is 2 s and 2880 ticks, so it's still bars 5-8
+def three_four():
+    return dict(project(), tempo_map=[(0.0, 120.0, False, [4, 4]), (8.0, 90.0, False, [3, 4])])
+
+
+check("sections with a meter change", ac.song_sections(three_four())[1],
+      {"name": "Hook", "first_bar": 5, "bars": 4, "start": 15360, "bar_ticks": 2880})
+mixed = dict(SKETCH, setup={"sections": [{"name": "Verse", "bars": 4}, {"name": "Hook", "bars": 4, "loop_bars": 1}]})
+e = ac.make_plan(three_four(), mixed, [{"op": "pick", "section": "Hook", "part": "Bass", "option": "B"}])
+check("pick uses the section's own clip length", e[0]["loop_bars"], 1)
+e = ac.make_plan(three_four(), mixed, [{"op": "pick", "section": "Hook", "part": "Bass", "option": "B"},
+                                       {"op": "add", "part": "Bass", "bar": 6, "notes": [[0, 44, 0, 240, 90]]}])
+check("add in 3/4 counts 2880-tick bars", [n for n in e[0]["notes"] if n[1] == 44], [[2880, 44, 0, 240, 90]])
+check("a 1-bar pick loops over the 3/4 section", sorted(n[0] for n in e[0]["notes"] if n[1] == 43), [0, 2880, 5760, 8640])
 
 e = plan({"op": "pick", "section": "Hook", "part": "Bass", "option": "B"})
 check("pick is one looped clip", (len(e), e[0]["first_bar"], e[0]["bars"], e[0]["loop_bars"]), (1, 5, 4, 2))

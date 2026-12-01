@@ -3,6 +3,8 @@
 -- its own region, and a track per part with a fixed lane per option. Loop a
 -- section and click clips to launch them (Empire Sketch Launcher), then run
 -- Empire Build Master. Reads the file named by ~/.empire/reaper/sketches/latest.
+-- A section can set its own tempo, time signature and clip length; the board
+-- gets a tempo marker wherever they change.
 
 local R = reaper
 local HERE = ({ R.get_action_context() })[2]:match("^(.*)[/\\]")
@@ -75,7 +77,8 @@ local function build(path, doc)
 
   if not project.is_empty() then R.Main_OnCommand(40859, 0) end -- new project tab
   R.Main_openProject("template:noprompt:" .. template)
-  project.set_tempo(setup)
+  local starts = core.sketch_starts(doc)
+  project.set_tempo_map(setup, starts)
   local loaded = R.time_precise()
 
   local tracks, templates = {}, {}
@@ -101,17 +104,19 @@ local function build(path, doc)
 
   R.Undo_BeginBlock()
   R.PreventUIRefresh(1)
-  local bar_qn = setup.time_signature[1] * 4 / setup.time_signature[2]
   local section_index = {}
   for i, section in ipairs(setup.sections) do
     section_index[section.name] = i
-    local first, last = (i - 1) * doc.loop_bars, i * doc.loop_bars
+    local first, last = starts[i], starts[i] + core.loop_bars(doc, section)
     R.AddProjectMarker2(0, true, R.TimeMap2_beatsToTime(0, 0, first), R.TimeMap2_beatsToTime(0, 0, last), section.name, -1, 0)
   end
   for _, clip in ipairs(doc.clips) do
-    local start_qn = (section_index[clip.section] - 1) * doc.loop_bars * bar_qn
-    insert_clip(tracks[clip.part], clip, start_qn, doc.loop_bars * bar_qn, doc.ppq, core.option_lane(clip.option, doc.options),
-      templates[clip.part])
+    local i = section_index[clip.section]
+    local section = setup.sections[i]
+    local _, num, den = core.section_meter(setup, section)
+    local start_qn = R.TimeMap2_timeToQN(0, R.TimeMap2_beatsToTime(0, 0, starts[i]))
+    insert_clip(tracks[clip.part], clip, start_qn, core.loop_bars(doc, section) * core.bar_qn(num, den), doc.ppq,
+      core.option_lane(clip.option, doc.options), templates[clip.part])
   end
   for _, track in pairs(tracks) do
     for lane = 0, doc.options - 1 do
@@ -128,6 +133,7 @@ local function build(path, doc)
   R.SetProjExtState(0, "empire", "role", "sketch")
   R.SetProjExtState(0, "empire", "loop_bars", tostring(doc.loop_bars))
   R.SetProjExtState(0, "empire", "sections", tostring(#setup.sections))
+  R.SetProjExtState(0, "empire", "section_starts", table.concat(starts, ","))
   local regions = project.regions()
   project.loop_region(regions[1])
   R.GetSet_ArrangeView2(0, true, 0, 0, 0, regions[#regions].stop)

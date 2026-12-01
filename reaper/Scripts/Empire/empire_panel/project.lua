@@ -115,11 +115,20 @@ function project.set_key(key, scale)
   return set_midi_key(key, scale)
 end
 
-function project.set_tempo(doc)
-  local ts = doc.time_signature
-  local marker = R.CountTempoTimeSigMarkers(0) > 0 and 0 or -1
-  R.SetTempoTimeSigMarker(0, marker, 0, -1, -1, doc.tempo, ts[1], ts[2], false)
+-- Replaces the tempo map with the markers a layout of a setup's sections needs.
+-- firsts holds each section's first bar (from 0). Markers go in by bar, in
+-- order, so each lands where the ones before it put that bar.
+function project.set_tempo_map(setup, firsts)
+  for i = R.CountTempoTimeSigMarkers(0) - 1, 0, -1 do R.DeleteTempoTimeSigMarker(0, i) end
+  for _, m in ipairs(core.tempo_markers(setup, firsts)) do
+    R.SetTempoTimeSigMarker(0, -1, -1, m.bar, 0, m.tempo, m.num, m.den, false)
+  end
   R.UpdateTimeline()
+end
+
+-- The song's tempo map: each section at its place in the song.
+function project.set_tempo(doc)
+  project.set_tempo_map(doc, (core.section_bars(doc)))
 end
 
 -- The file of the Empire track template called `name` ("Synth - Hive", or
@@ -176,6 +185,9 @@ end
 function project.launch_selected()
   local loop_bars, sections = tonumber(project.value("loop_bars")), tonumber(project.value("sections"))
   if not loop_bars or not sections then return end
+  local starts = {}
+  for bar in project.value("section_starts"):gmatch("%d+") do starts[#starts + 1] = tonumber(bar) end
+  if #starts > 0 then loop_bars = starts end -- older sketches have only loop_bars
   local items, clips = {}, {}
   for i = 0, R.CountMediaItems(0) - 1 do
     local item = R.GetMediaItem(0, i)

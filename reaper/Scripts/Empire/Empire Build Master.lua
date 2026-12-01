@@ -2,7 +2,8 @@
 -- Makes a master from what's playing in an Empire sketch: a new tab with only
 -- the unmuted clips, each looped over its section's full length, on the same
 -- tracks and plugins. The sketch isn't changed. Two clips on one track and
--- section are layered on lanes that all play.
+-- section are layered on lanes that all play. Sections that set their own tempo
+-- or time signature get a tempo marker at their first bar.
 --
 -- empire_sketch/build_master.py can ask for one from outside REAPER: it names the
 -- sketch in a request file, and this finds that sketch's tab and answers in a
@@ -104,14 +105,17 @@ local function build()
 
   local sections = doc.setup.sections
   local starts, total = core.section_bars(doc.setup)
+  local board = core.sketch_starts(doc)
   local picks, items = {}, {}
   for i = 0, R.CountMediaItems(0) - 1 do
     local item = R.GetMediaItem(0, i)
     local _, bar = R.TimeMap2_timeToBeats(0, R.GetMediaItemInfo_Value(item, "D_POSITION"))
     items[#items + 1] = item
-    picks[#picks + 1] = { track = R.GetMediaItemTrack(item), section = core.sketch_section(bar, doc.loop_bars, #sections) }
+    picks[#picks + 1] = { track = R.GetMediaItemTrack(item), section = core.sketch_section(bar, board) }
   end
   local lanes, needed = core.master_lanes(picks)
+  -- the song's tempo map replaces the board's; every clip is placed again below
+  project.set_tempo_map(doc.setup, starts)
 
   for i, item in ipairs(items) do
     local section = picks[i].section

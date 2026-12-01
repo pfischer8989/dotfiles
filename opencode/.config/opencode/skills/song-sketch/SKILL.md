@@ -49,11 +49,32 @@ thing and keep the rest. Keep the script with your artifacts.
 ```
 
 - A note is `[start, pitch, channel, length, velocity]`, whole numbers. `start`
-  is in ticks from the start of the clip. A bar of 4/4 is 3840 ticks and a
-  sixteenth is 240. Notes must fit inside the loop.
+  is in ticks from the start of the clip. A quarter note is 960 ticks, a bar of
+  4/4 is 3840 and a sixteenth is 240. Notes must fit inside the loop.
 - `bars` is the section's length in the song; `loop_bars` is the length of each
   clip, which the master repeats to fill the section. Keep `bars` a multiple of
   `loop_bars`.
+- **A section can set its own `tempo`, `time_signature` and `loop_bars`**; the
+  rest use the song's (in `setup`, and the top-level `loop_bars`):
+
+  ```json
+  {"name": "Trench", "bars": 24, "time_signature": [5, 4], "tempo": 110, "loop_bars": 4}
+  ```
+
+  A bar is `beats × 3840 / note value` ticks: 5/4 is 4800, 3/4 is 2880, 7/8 is
+  3360, 6/8 is 2880. A clip is that section's `loop_bars` of its bars, and its
+  `harmony` has one chord per bar of the clip. Pick `loop_bars` so a phrase
+  fits the meter (4 bars of 5/4 is a natural phrase). The build puts a tempo
+  marker at every section whose tempo or meter changes, on the board and in the
+  master, and `check_sketch.py` prints a `sections:` line listing each one: quote
+  it. Half-time is something you write (kick and snare on half the beats), not a
+  tempo. A change happens at a section's first bar, so if the brief wants a
+  ramp or a change mid-section, split the section.
+- **Polyrhythms are just notes.** A figure of 5, 7 or 3 against the bar (a 5-note
+  guitar cell cycling over 4/4, or triplets against straight sixteenths)
+  needs nothing special. Make the clip long enough for the cycle to come back
+  round (a 5-sixteenth cell lines up with 4/4 again after 5 bars), or let it
+  reset at the loop on purpose, and say which in the report.
 - `template` is the REAPER track template for the part. Use the names in the
   brief; several parts can share one. Use the name alone (the build finds the
   folder). Available for MIDI parts:
@@ -209,6 +230,10 @@ It writes `<name>.facts.md` and `.facts.json`: what's in each section, per part
 (clips, density, range, roots per bar, rhythm), and per pair of parts how often
 they sound a semitone apart, in which bars. It reads the saved project, so hand
 edits count if Paul saved them.
+It follows the master's tempo and time signature markers: bar numbers count
+real bars, each section's heading gives its meter and tempo when the song
+changes them, and its rhythm grid has one slot per sixteenth of that meter (20
+in 5/4, 12 in 3/4).
 
 **It reads notes only.** You can't hear patches or mix. Don't claim anything
 about how the song sounds, and audio tracks are listed as not read. A semitone
