@@ -155,9 +155,9 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "t.RPP")
         with open(path, "w") as f:
-            f.write(RPP.replace("  MARKER 1 0", "  <TEMPOENVEX\n    PT 0 120 1 262148 0 1\n    PT 4 90 1 327684 0 1\n  >\n  MARKER 1 0", 1))
+            f.write(RPP.replace("  MARKER 1 0", "  <TEMPOENVEX\n    PT 0 120 1 262148 0 1\n    PT 4 90 1 262149 0 1 0 \"\" 0 681 0 ABBBB\n  >\n  MARKER 1 0", 1))
         check("tempo markers read", rm.parse_project(path)["tempo_map"],
-              [(0.0, 120.0, False, [4, 4]), (4.0, 90.0, False, [4, 5])])
+              [(0.0, 120.0, False, [4, 4]), (4.0, 90.0, False, [5, 4])])
     check("key state", project["state"]["KEY"], "C#")
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "q.RPP")
