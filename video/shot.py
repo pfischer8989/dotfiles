@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Makes the shots for a music video, one shot per call, in a video folder.
 
-    shot.py keyframe --dir V --shot 3 --prompt "..." [--seed 7] [--size 1280x720]
+    shot.py keyframe --dir V --shot 3 --prompt "..." [--seed 7] [--aspect 16:9]
+                     [--engine flux3|mflux] [--heartbeat ...] [--max-wait 540]
     shot.py clip     --dir V --shot 3 --prompt "..." [--image V/keyframes/shot-03.png]
                      [--seconds 5] [--quality standard] [--seed 7] [--redo]
                      [--heartbeat RUN_DIR/heartbeat.log] [--max-wait 540]
@@ -14,7 +15,10 @@ clips to V/clips/shot-NN.mp4 (cloud: shot-NN-cloud.mp4); each shot's record (eng
 prompt, seed, job, render seconds, cost) is V/clips/shot-NN.json, and every cloud call
 is in V/cloud-ledger.json, which is checked against --cap before any call.
 
-keyframe: FLUX.2 klein 4B (Apache-2.0) with mflux, locally. Never the 9B.
+keyframe: FLUX 3 Klein (distilled, 8-bit) in Phosphene, which must be open; commercial
+use is allowed under the FLUX Kommunity licence while revenue is under USD 5M. About
+1-2 minutes, resumable like a clip. --engine mflux uses FLUX.2 klein 4B (Apache-2.0)
+with mflux instead, without Phosphene. Never the FLUX.2 9B (non-commercial).
 clip: Phosphene (LTX-2.5), which must be open on this Mac. The prompt gets "no music,
 no speech" at the end. A call waits at most --max-wait seconds, writing a heartbeat line
 every 30 s; if the clip isn't done by then it exits 75 and the render keeps going in
@@ -38,6 +42,7 @@ import urllib.request
 STILL_RUNNING = 75
 SUFFIX = "no music, no speech"
 MFLUX = os.path.expanduser("~/.local/bin/mflux-generate-flux2")
+FLUX3 = "flux3_distilled_q8"  # FLUX 3 Klein, distilled, 8-bit (FLUX Kommunity licence)
 GROK_PRICE = {"grok-imagine-video-1.5": 0.080, "grok-imagine-video-1.5-lite": 0.020, "grok-imagine-video": 0.050}
 XAI = "https://api.x.ai/v1"
 
@@ -77,34 +82,7 @@ def record_path(args):
     return os.path.join(args.dir, "clips", f"shot-{args.shot:02d}.json")
 
 
-# ---------- keyframes (FLUX.2 klein 4B) ----------
-
-def cmd_keyframe(args):
-    out_dir = os.path.join(args.dir, "keyframes")
-    os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, f"shot-{args.shot:02d}.png")
-    if os.path.exists(path) and not args.redo:
-        print(f"exists: {path} (--redo to make it again)")
-        return 0
-    if os.path.exists(path):
-        os.replace(path, path.replace(".png", f"-{int(time.time())}.png"))
-    w, h = (int(v) for v in args.size.split("x"))
-    seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(3), "big")
-    t0 = time.time()
-    run = subprocess.run([MFLUX, "--model", "flux2-klein-4b", "--prompt", args.prompt, "--steps", "4",
-                          "--seed", str(seed), "--width", str(w), "--height", str(h), "--output", path],
-                         capture_output=True, text=True)
-    if run.returncode != 0 or not os.path.exists(path):
-        raise SystemExit(f"keyframe failed: {(run.stderr or run.stdout).strip()[-500:]}")
-    meta = load(os.path.join(out_dir, "keyframes.json"), {})
-    meta[f"{args.shot:02d}"] = {"file": path, "prompt": args.prompt, "seed": seed, "size": args.size,
-                                "model": "flux2-klein-4b", "seconds": round(time.time() - t0, 1)}
-    save(os.path.join(out_dir, "keyframes.json"), meta)
-    print(f"keyframe {path}  seed {seed}  {time.time() - t0:.0f} s")
-    return 0
-
-
-# ---------- clips (Phosphene, LTX-2.5) ----------
+# ---------- Phosphene ----------
 
 def phosphene():
     """The Phosphene client from the running app's own agents folder."""
@@ -124,31 +102,14 @@ def phosphene():
                      "~/Library/Application Support/Phosphene/app/).")
 
 
-def cmd_clip(args):
-    rec_path = record_path(args)
-    os.makedirs(os.path.dirname(rec_path), exist_ok=True)
-    rec = load(rec_path, {})
-    final = os.path.join(args.dir, "clips", f"shot-{args.shot:02d}.mp4")
-    prompt = with_suffix(args.prompt)
-    if rec.get("status") == "done" and os.path.exists(final) and not args.redo:
-        print(f"done already: {final} (--redo to render it again)")
-        return 0
-    ph, mod = phosphene()
-    job = rec.get("job") if rec.get("status") in ("queued", "running") and not args.redo else None
-    if job and ph.job(job) is None:
-        job = None
-    if not job:
-        if args.redo and os.path.exists(final):
-            os.replace(final, final.replace(".mp4", f"-{int(time.time())}.mp4"))
-        seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(3), "big")
-        doc = ph.video(prompt, image=os.path.abspath(args.image) if args.image else None,
-                       quality=args.quality, seconds=args.seconds, seed=seed, label=f"shot {args.shot:02d}")
-        job = doc["id"]
-        rec = {"shot": args.shot, "engine": "local", "model": "LTX-2.5 (Phosphene)", "job": job, "prompt": prompt,
-               "image": args.image, "seconds": args.seconds, "quality": args.quality, "seed": seed,
-               "queued_at": now(), "status": "queued", "cost": 0}
-        save(rec_path, rec)
-        beat(args, f"queued {job}")
+def live_job(ph, rec, redo):
+    """The record's Phosphene job if it is still queued or running (so a rerun waits on it)."""
+    job = rec.get("job") if rec.get("status") in ("queued", "running") and not redo else None
+    return job if job and ph.job(job) is not None else None
+
+
+def wait_job(ph, job, args, rec, rec_path):
+    """Wait on a Phosphene job with heartbeat lines. Returns (exit code or None when done, row)."""
     deadline = time.time() + args.max_wait
     last = 0.0
     while True:
@@ -164,19 +125,108 @@ def cmd_clip(args):
             save(rec_path, rec)
         if time.time() > deadline:
             beat(args, "still rendering; run the same command again to keep waiting")
-            return STILL_RUNNING
+            return STILL_RUNNING, row
         time.sleep(5)
     if st != "done":
         rec.update(status="failed", error=row.get("error"))
         save(rec_path, rec)
         beat(args, f"failed: {row.get('error')}")
-        return 1
-    tmp = os.path.join(args.dir, "clips", f".fetch-{args.shot:02d}")
-    files = [f for f in ph.fetch(job, tmp) if f.lower().endswith((".mp4", ".mov"))]
+        return 1, row
+    return None, row
+
+
+def fetch_one(ph, job, args, final, exts):
+    tmp = os.path.join(os.path.dirname(final), f".fetch-{args.shot:02d}")
+    files = [f for f in ph.fetch(job, tmp) if f.lower().endswith(exts)]
     if not files:
-        raise SystemExit(f"job {job} finished without a video file")
-    shutil.move(files[0], final)
+        raise SystemExit(f"job {job} finished without a {'/'.join(exts)} file")
+    shutil.move(sorted(files)[0], final)
     shutil.rmtree(tmp, ignore_errors=True)
+
+
+# ---------- keyframes (FLUX 3 Klein in Phosphene; FLUX.2 klein 4B with mflux) ----------
+
+def cmd_keyframe(args):
+    out_dir = os.path.join(args.dir, "keyframes")
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, f"shot-{args.shot:02d}.png")
+    rec_path = os.path.join(out_dir, f"shot-{args.shot:02d}.json")
+    rec = load(rec_path, {})
+    if os.path.exists(path) and not args.redo:
+        print(f"exists: {path} (--redo to make it again)")
+        return 0
+    if args.engine == "mflux":
+        return keyframe_mflux(args, path, rec_path)
+    ph, _ = phosphene()
+    job = live_job(ph, rec, args.redo)
+    if not job:
+        if os.path.exists(path):
+            os.replace(path, path.replace(".png", f"-{int(time.time())}.png"))
+        seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(3), "big")
+        doc = ph.image(args.prompt, n=1, aspect=args.aspect, engine=FLUX3, seed=seed,
+                       label=f"keyframe {args.shot:02d}")
+        job = doc["id"]
+        rec = {"shot": args.shot, "file": path, "model": "FLUX 3 Klein (Phosphene, " + FLUX3 + ")",
+               "job": job, "prompt": args.prompt, "seed": seed, "aspect": args.aspect,
+               "queued_at": now(), "status": "queued"}
+        save(rec_path, rec)
+        beat(args, f"keyframe queued {job}")
+    code, row = wait_job(ph, job, args, rec, rec_path)
+    if code is not None:
+        return code
+    fetch_one(ph, job, args, path, (".png", ".jpg", ".jpeg", ".webp"))
+    rec.update(status="done", seconds=row.get("elapsed_sec"), finished_at=now())
+    save(rec_path, rec)
+    beat(args, f"keyframe {path}  seed {rec['seed']}  {row.get('elapsed_sec')} s")
+    return 0
+
+
+def keyframe_mflux(args, path, rec_path):
+    if os.path.exists(path):
+        os.replace(path, path.replace(".png", f"-{int(time.time())}.png"))
+    w, h = (int(v) for v in args.size.split("x"))
+    seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(3), "big")
+    t0 = time.time()
+    run = subprocess.run([MFLUX, "--model", "flux2-klein-4b", "--prompt", args.prompt, "--steps", "4",
+                          "--seed", str(seed), "--width", str(w), "--height", str(h), "--output", path],
+                         capture_output=True, text=True)
+    if run.returncode != 0 or not os.path.exists(path):
+        raise SystemExit(f"keyframe failed: {(run.stderr or run.stdout).strip()[-500:]}")
+    save(rec_path, {"shot": args.shot, "file": path, "model": "FLUX.2 klein 4B (mflux)", "prompt": args.prompt,
+                    "seed": seed, "size": args.size, "status": "done", "seconds": round(time.time() - t0, 1)})
+    print(f"keyframe {path}  seed {seed}  {time.time() - t0:.0f} s")
+    return 0
+
+
+# ---------- clips (Phosphene, LTX-2.5) ----------
+
+def cmd_clip(args):
+    rec_path = record_path(args)
+    os.makedirs(os.path.dirname(rec_path), exist_ok=True)
+    rec = load(rec_path, {})
+    final = os.path.join(args.dir, "clips", f"shot-{args.shot:02d}.mp4")
+    prompt = with_suffix(args.prompt)
+    if rec.get("status") == "done" and os.path.exists(final) and not args.redo:
+        print(f"done already: {final} (--redo to render it again)")
+        return 0
+    ph, _ = phosphene()
+    job = live_job(ph, rec, args.redo)
+    if not job:
+        if os.path.exists(final):
+            os.replace(final, final.replace(".mp4", f"-{int(time.time())}.mp4"))
+        seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(3), "big")
+        doc = ph.video(prompt, image=os.path.abspath(args.image) if args.image else None,
+                       quality=args.quality, seconds=args.seconds, seed=seed, label=f"shot {args.shot:02d}")
+        job = doc["id"]
+        rec = {"shot": args.shot, "engine": "local", "model": "LTX-2.5 (Phosphene)", "job": job, "prompt": prompt,
+               "image": args.image, "seconds": args.seconds, "quality": args.quality, "seed": seed,
+               "queued_at": now(), "status": "queued", "cost": 0}
+        save(rec_path, rec)
+        beat(args, f"queued {job}")
+    code, row = wait_job(ph, job, args, rec, rec_path)
+    if code is not None:
+        return code
+    fetch_one(ph, job, args, final, (".mp4", ".mov"))
     params = row.get("params") or {}
     rec.update(status="done", file=final, render_seconds=row.get("elapsed_sec"),
                seed=params.get("seed", rec.get("seed")), finished_at=now())
@@ -294,12 +344,15 @@ def main(argv=None):
         s.add_argument("--seed", type=int)
         s.add_argument("--redo", action="store_true")
         s.add_argument("--heartbeat", help="a file in your run folder to append progress lines to")
+        s.add_argument("--max-wait", type=float, default=540)
         if name == "keyframe":
-            s.add_argument("--size", default="1280x720")
+            s.add_argument("--engine", choices=["flux3", "mflux"], default="flux3",
+                           help="flux3: FLUX 3 Klein in Phosphene (default); mflux: FLUX.2 klein 4B")
+            s.add_argument("--aspect", default="16:9", help="flux3 only")
+            s.add_argument("--size", default="1280x720", help="mflux only")
         else:
             s.add_argument("--image")
             s.add_argument("--seconds", type=float, default=5)
-            s.add_argument("--max-wait", type=float, default=540)
         if name == "clip":
             s.add_argument("--quality", default="standard")
         if name == "cloud":

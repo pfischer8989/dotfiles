@@ -7,7 +7,7 @@ stow package: the stages call them at `~/dotfiles/video/`.
 | Script | Stage | What it does |
 |---|---|---|
 | `song_map.py` | plan | tempo, beats, downbeats, sections (sketch, given or from the audio) and energy per bar → `song-map.json` |
-| `shot.py keyframe` | shots | a still with FLUX.2 klein **4B** (mflux, Apache-2.0) |
+| `shot.py keyframe` | shots | a still with FLUX 3 Klein in Phosphene (default; FLUX Kommunity licence, commercial under USD 5M), or `--engine mflux` for FLUX.2 klein **4B** (Apache-2.0) |
 | `shot.py clip` | shots | a clip with Phosphene (LTX-2.5), resumable, heartbeat lines, waits ≤ 9 min per call (exit 75 = still rendering, call again) |
 | `shot.py cloud` | shots | a Grok Imagine clip, refused if it would pass the run's cap; every call in `cloud-ledger.json` |
 | `shot.py status` | shots | every shot's engine, status, render time and cost |
