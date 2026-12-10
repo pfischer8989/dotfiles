@@ -1,0 +1,477 @@
+{
+  "version": 1,
+  "topic": "how-openshift-hosted-control-planes-work",
+  "title": "How OpenShift Hosted Control Planes work",
+  "channel": "catdevtech",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "voice": "voice/voice.json",
+  "audio": "",
+  "leadIn": 0.6,
+  "tail": 4.0,
+  "scenes": [
+    {
+      "id": "S01",
+      "title": "Hook",
+      "beats": [
+        "B01",
+        "B02",
+        "B03"
+      ],
+      "elements": [
+        {
+          "id": "cmp",
+          "type": "Compare",
+          "place": {
+            "col": 1,
+            "row": 1,
+            "w": 12,
+            "h": 4
+          },
+          "enter": "B01",
+          "exit": "B03-0.3",
+          "props": {
+            "left": {
+              "heading": "Machines",
+              "items": [
+                {
+                  "text": "A quorum of dedicated machines",
+                  "at": "B01@35%"
+                },
+                {
+                  "text": "Only to run the control plane",
+                  "at": "B01@72%"
+                }
+              ]
+            },
+            "right": {
+              "heading": "Pods",
+              "items": [
+                {
+                  "text": "A workload on another Kubernetes cluster",
+                  "at": "B02@55%"
+                }
+              ]
+            },
+            "divider": "arrow",
+            "emphasis": "right"
+          }
+        },
+        {
+          "id": "count",
+          "type": "Counter",
+          "place": {
+            "col": 1,
+            "row": 5,
+            "w": 12,
+            "h": 2
+          },
+          "enter": "B01@35%",
+          "exit": "B03-0.3",
+          "props": {
+            "from": 3,
+            "to": 0,
+            "label": "Dedicated machines",
+            "startAt": "B02+1",
+            "endAt": "B02+2.6"
+          }
+        },
+        {
+          "id": "title",
+          "type": "TitleCard",
+          "enter": "B03",
+          "props": {
+            "title": "Hosted Control Planes"
+          }
+        }
+      ]
+    },
+    {
+      "id": "S03",
+      "title": "The flip",
+      "beats": [
+        "B06",
+        "B07",
+        "B08"
+      ],
+      "sources": [
+        {
+          "publisher": "Red Hat docs",
+          "title": "Hosted control planes"
+        },
+        {
+          "publisher": "HyperShift docs",
+          "title": "Architecture"
+        }
+      ],
+      "elements": [
+        {
+          "id": "mgmt",
+          "type": "Cluster",
+          "place": {
+            "col": 1,
+            "row": 1,
+            "w": 8,
+            "h": 5
+          },
+          "enter": "B06+2.2",
+          "props": {
+            "label": "Management cluster",
+            "kind": "management"
+          },
+          "children": [
+            {
+              "id": "cp-ns",
+              "type": "Namespace",
+              "enter": "B06@35%",
+              "props": {
+                "name": "clusters-demo"
+              },
+              "children": [
+                {
+                  "id": "api",
+                  "type": "Pod",
+                  "enter": "B06@38%",
+                  "highlight": [
+                    {
+                      "at": "B08@18%",
+                      "until": "B08@35%"
+                    }
+                  ],
+                  "props": {
+                    "name": "kube-apiserver"
+                  }
+                },
+                {
+                  "id": "etcd",
+                  "type": "Pod",
+                  "enter": "B06@42%",
+                  "props": {
+                    "name": "etcd"
+                  }
+                },
+                {
+                  "id": "sched",
+                  "type": "Pod",
+                  "enter": "B06@46%",
+                  "props": {
+                    "name": "scheduler"
+                  }
+                },
+                {
+                  "id": "kcm",
+                  "type": "Pod",
+                  "enter": "B06@50%",
+                  "props": {
+                    "name": "controller manager"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "hso",
+              "type": "Operator",
+              "enter": "B07@35%",
+              "props": {
+                "name": "HyperShift Operator",
+                "reconciles": [
+                  "cp-ns"
+                ]
+              }
+            },
+            {
+              "id": "mw1",
+              "type": "Node",
+              "enter": "B07@74%",
+              "props": {
+                "label": "Worker"
+              }
+            },
+            {
+              "id": "mw2",
+              "type": "Node",
+              "enter": "B07@80%",
+              "props": {
+                "label": "Worker"
+              }
+            },
+            {
+              "id": "mw3",
+              "type": "Node",
+              "enter": "B07@86%",
+              "props": {
+                "label": "Worker"
+              }
+            }
+          ]
+        },
+        {
+          "id": "three",
+          "type": "Callout",
+          "place": {
+            "col": 1,
+            "row": 6,
+            "w": 8,
+            "h": 1
+          },
+          "enter": "B07@68%",
+          "exit": "B08",
+          "props": {
+            "text": "Management cluster: at least three workers",
+            "kind": "point"
+          }
+        },
+        {
+          "id": "hosted",
+          "type": "Cluster",
+          "place": {
+            "col": 10,
+            "row": 1,
+            "w": 3,
+            "h": 5
+          },
+          "enter": "B08",
+          "props": {
+            "label": "Hosted cluster",
+            "kind": "hosted",
+            "flow": "column"
+          },
+          "children": [
+            {
+              "id": "hw1",
+              "type": "Node",
+              "enter": "B08@48%",
+              "props": {
+                "label": "Worker"
+              }
+            },
+            {
+              "id": "hw2",
+              "type": "Node",
+              "enter": "B08@52%",
+              "props": {
+                "label": "Worker"
+              }
+            }
+          ]
+        },
+        {
+          "id": "join",
+          "type": "Link",
+          "enter": "B08@78%",
+          "props": {
+            "from": "hosted",
+            "to": "cp-ns",
+            "style": "dashed",
+            "packets": true
+          }
+        },
+        {
+          "id": "where",
+          "type": "Callout",
+          "place": {
+            "col": 1,
+            "row": 6,
+            "w": 12,
+            "h": 1
+          },
+          "enter": "B08@60%",
+          "props": {
+            "text": "Control plane: pods. Workers: elsewhere.",
+            "kind": "point"
+          }
+        }
+      ]
+    },
+    {
+      "id": "S07",
+      "title": "The reverse tunnel",
+      "beats": [
+        "B19",
+        "B20",
+        "B21"
+      ],
+      "sources": [
+        {
+          "publisher": "HyperShift docs",
+          "title": "Konnectivity"
+        }
+      ],
+      "elements": [
+        {
+          "id": "cp",
+          "type": "Cluster",
+          "place": {
+            "col": 1,
+            "row": 1,
+            "w": 5,
+            "h": 4
+          },
+          "enter": "B19",
+          "props": {
+            "label": "Management cluster",
+            "kind": "management"
+          },
+          "children": [
+            {
+              "id": "cpns",
+              "type": "Namespace",
+              "enter": "B19",
+              "props": {
+                "name": "clusters-demo"
+              },
+              "children": [
+                {
+                  "id": "apis",
+                  "type": "Pod",
+                  "enter": "B19+0.6",
+                  "highlight": [
+                    {
+                      "at": "B19@38%",
+                      "until": "B19@75%"
+                    }
+                  ],
+                  "props": {
+                    "name": "kube-apiserver",
+                    "badges": [
+                      "konnectivity-server"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "dp",
+          "type": "Cluster",
+          "place": {
+            "col": 8,
+            "row": 1,
+            "w": 5,
+            "h": 4
+          },
+          "enter": "B19",
+          "props": {
+            "label": "Hosted cluster",
+            "kind": "hosted"
+          },
+          "children": [
+            {
+              "id": "ksns",
+              "type": "Namespace",
+              "enter": "B19",
+              "props": {
+                "name": "kube-system"
+              },
+              "children": [
+                {
+                  "id": "agent",
+                  "type": "Pod",
+                  "enter": "B20@15%",
+                  "props": {
+                    "name": "konnectivity-agent",
+                    "stateAt": [
+                      {
+                        "at": "B21",
+                        "state": "failed"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reach",
+          "type": "Link",
+          "enter": "B19+1",
+          "exit": "B20",
+          "props": {
+            "from": "dp",
+            "to": "cp",
+            "packets": true
+          }
+        },
+        {
+          "id": "needs",
+          "type": "Callout",
+          "place": {
+            "col": 1,
+            "row": 5,
+            "w": 12,
+            "h": 2
+          },
+          "enter": "B19@40%",
+          "exit": "B20",
+          "props": {
+            "text": "API server → workers: logs, exec, port-forward",
+            "kind": "point"
+          }
+        },
+        {
+          "id": "tunnel",
+          "type": "Link",
+          "enter": "B20@32%",
+          "exit": "B21",
+          "props": {
+            "from": "agent",
+            "to": "apis",
+            "style": "reverse-tunnel",
+            "dialAt": "B20@40%",
+            "flowAt": "B20@58%"
+          }
+        },
+        {
+          "id": "dials",
+          "type": "Callout",
+          "place": {
+            "col": 1,
+            "row": 5,
+            "w": 12,
+            "h": 2
+          },
+          "enter": "B20@42%",
+          "exit": "B21",
+          "props": {
+            "text": "Konnectivity: workers dial out",
+            "kind": "point"
+          }
+        },
+        {
+          "id": "logs",
+          "type": "CodeBlock",
+          "place": {
+            "col": 1,
+            "row": 5,
+            "w": 6,
+            "h": 2
+          },
+          "enter": "B21",
+          "props": {
+            "language": "bash",
+            "code": "kubectl logs",
+            "reveal": "type"
+          }
+        },
+        {
+          "id": "fails",
+          "type": "Callout",
+          "place": {
+            "col": 7,
+            "row": 5,
+            "w": 6,
+            "h": 2
+          },
+          "enter": "B21@15%",
+          "props": {
+            "text": "Logs, exec, port-forward fail first",
+            "kind": "warning"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+# explainer.py check fails if one of these is in a disclaimer, footnote or title card.
+# Source citations may use them. One term per line, any case.
+Red Hat

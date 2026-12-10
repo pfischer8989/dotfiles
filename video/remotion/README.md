@@ -1,4 +1,9 @@
-# Empire video: the Remotion composition
+# Empire video: the Remotion compositions
+
+Two share this project: `MusicVideo`, below, and `Explainer`, which has
+[its own README](src/explainer/README.md).
+
+## MusicVideo
 
 One composition, `MusicVideo`, that lays a music video's shots on a timeline. It is
 the same for every run: a run's edit is a timeline JSON, not code. Render it with

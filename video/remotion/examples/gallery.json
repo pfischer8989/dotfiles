@@ -1,0 +1,1127 @@
+{
+  "version": 1,
+  "topic": "gallery",
+  "title": "Every component",
+  "channel": "catdevtech",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "voice": "voice.sample.json",
+  "audio": "",
+  "leadIn": 0.6,
+  "tail": 4.0,
+  "scenes": [
+    {
+      "id": "S01",
+      "title": "TitleCard",
+      "beats": [
+        "B01"
+      ],
+      "sources": [
+        {
+          "publisher": "HyperShift docs",
+          "title": "Architecture"
+        },
+        {
+          "publisher": "Kubernetes docs",
+          "title": "Cluster architecture"
+        }
+      ],
+      "elements": [
+        {
+          "id": "title",
+          "type": "TitleCard",
+          "enter": "B01",
+          "props": {
+            "eyebrow": "OpenShift 5.0",
+            "title": "Hosted Control Planes",
+            "subtitle": "The control plane is just a workload"
+          }
+        }
+      ],
+      "start": 0,
+      "duration": 9
+    },
+    {
+      "id": "S02",
+      "title": "Cluster and Node",
+      "beats": [
+        "B02"
+      ],
+      "elements": [
+        {
+          "id": "c-m",
+          "type": "Cluster",
+          "place": {
+            "col": 1,
+            "row": 1,
+            "w": 6,
+            "h": 3
+          },
+          "enter": "B02",
+          "props": {
+            "label": "Management",
+            "kind": "management",
+            "chip": "OpenShift 5.0"
+          },
+          "children": [
+            {
+              "id": "g-n1",
+              "type": "Node",
+              "enter": "B02+0.5",
+              "props": {
+                "label": "Node 1",
+                "role": "worker",
+                "capacity": {
+                  "used": 0.65,
+                  "label": "65% full"
+                }
+              }
+            },
+            {
+              "id": "g-n2",
+              "type": "Node",
+              "enter": "B02+0.5",
+              "props": {
+                "label": "Node 2",
+                "role": "worker",
+                "capacity": {
+                  "used": 0.92,
+                  "label": "92% full"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "c-h",
+          "type": "Cluster",
+          "place": {
+            "col": 7,
+            "row": 1,
+            "w": 6,
+            "h": 3
+          },
+          "enter": "B02",
+          "props": {
+            "label": "Hosted",
+            "kind": "hosted"
+          },
+          "children": [
+            {
+              "id": "g-n3",
+              "type": "Node",
+              "enter": "B02+0.5",
+              "highlight": [
+                {
+                  "at": "B02+2",
+                  "until": "B02+7"
+                }
+              ],
+              "props": {
+                "label": "Worker",
+                "badges": [
+                  "ready"
+                ]
+              }
+            },
+            {
+              "id": "g-n4",
+              "type": "Node",
+              "enter": "B02+0.5",
+              "props": {
+                "label": "Worker"
+              },
+              "children": [
+                {
+                  "id": "g-pn",
+                  "type": "Pod",
+                  "enter": "B02+1",
+                  "props": {
+                    "name": "app"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c-s",
+          "type": "Cluster",
+          "place": {
+            "col": 1,
+            "row": 4,
+            "w": 6,
+            "h": 3
+          },
+          "enter": "B02",
+          "props": {
+            "label": "Standalone",
+            "kind": "standalone"
+          },
+          "children": [
+            {
+              "id": "g-n5",
+              "type": "Node",
+              "enter": "B02+0.5",
+              "props": {
+                "label": "Node 1",
+                "role": "control-plane"
+              }
+            },
+            {
+              "id": "g-n6",
+              "type": "Node",
+              "enter": "B02+0.5",
+              "props": {
+                "label": "Node 2",
+                "role": "infra"
+              }
+            }
+          ]
+        },
+        {
+          "id": "c-c",
+          "type": "Cluster",
+          "place": {
+            "col": 7,
+            "row": 4,
+            "w": 6,
+            "h": 3
+          },
+          "enter": "B02",
+          "props": {
+            "label": "Cloud",
+            "kind": "cloud"
+          },
+          "children": []
+        }
+      ],
+      "start": 9,
+      "duration": 9
+    },
+    {
+      "id": "S03",
+      "title": "Pod and Namespace",
+      "beats": [
+        "B03"
+      ],
+      "elements": [
+        {
+          "id": "ns",
+          "type": "Namespace",
+          "place": {
+            "col": 1,
+            "row": 1,
+            "w": 12,
+            "h": 3
+          },
+          "enter": "B03",
+          "props": {
+            "name": "clusters-demo"
+          },
+          "children": [
+            {
+              "id": "p-r",
+              "type": "Pod",
+              "enter": "B03+0.5",
+              "props": {
+                "name": "running"
+              }
+            },
+            {
+              "id": "p-p",
+              "type": "Pod",
+              "enter": "B03+0.5",
+              "props": {
+                "name": "pending",
+                "state": "pending"
+              }
+            },
+            {
+              "id": "p-f",
+              "type": "Pod",
+              "enter": "B03+0.5",
+              "props": {
+                "name": "failed",
+                "state": "failed"
+              }
+            },
+            {
+              "id": "p-s",
+              "type": "Pod",
+              "enter": "B03+0.5",
+              "props": {
+                "name": "pending, then running",
+                "state": "pending",
+                "stateAt": [
+                  {
+                    "at": "B03+2",
+                    "state": "running"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "ns2",
+          "type": "Namespace",
+          "place": {
+            "col": 1,
+            "row": 4,
+            "w": 12,
+            "h": 3
+          },
+          "enter": "B03",
+          "props": {
+            "name": "more pods"
+          },
+          "children": [
+            {
+              "id": "p-x",
+              "type": "Pod",
+              "enter": "B03+1",
+              "props": {
+                "name": "kube-apiserver",
+                "replicas": 3,
+                "badges": [
+                  "konnectivity-server"
+                ]
+              }
+            },
+            {
+              "id": "p-e",
+              "type": "Pod",
+              "enter": "B03+1",
+              "props": {
+                "name": "etcd",
+                "badges": [
+                  "PVC"
+                ]
+              }
+            },
+            {
+              "id": "p-h",
+              "type": "Pod",
+              "enter": "B03+1",
+              "highlight": [
+                {
+                  "at": "B03+2",
+                  "until": "B03+7"
+                }
+              ],
+              "props": {
+                "name": "highlighted"
+              }
+            }
+          ]
+        }
+      ],
+      "start": 18,
+      "duration": 9
+    },
+    {
+      "id": "S04",
+      "title": "Link",
+      "beats": [
+        "B04"
+      ],
+      "elements": [
+        {
+          "id": "a0",
+          "type": "Node",
+          "place": {
+            "col": 1,
+            "row": 1,
+            "w": 3,
+            "h": 2
+          },
+          "enter": "B04",
+          "props": {
+            "label": "Worker"
+          }
+        },
+        {
+          "id": "b0",
+          "type": "Node",
+          "place": {
+            "col": 10,
+            "row": 1,
+            "w": 3,
+            "h": 2
+          },
+          "enter": "B04",
+          "props": {
+            "label": "API server"
+          }
+        },
+        {
+          "id": "l0",
+          "type": "Link",
+          "enter": "B04+0.5",
+          "props": {
+            "from": "a0",
+            "to": "b0",
+            "label": "solid",
+            "style": "solid",
+            "packets": true
+          }
+        },
+        {
+          "id": "a1",
+          "type": "Node",
+          "place": {
+            "col": 1,
+            "row": 3,
+            "w": 3,
+            "h": 2
+          },
+          "enter": "B04",
+          "props": {
+            "label": "Worker"
+          }
+        },
+        {
+          "id": "b1",
+          "type": "Node",
+          "place": {
+            "col": 10,
+            "row": 3,
+            "w": 3,
+            "h": 2
+          },
+          "enter": "B04",
+          "props": {
+            "label": "API server"
+          }
+        },
+        {
+          "id": "l1",
+          "type": "Link",
+          "enter": "B04+0.5",
+          "props": {
+            "from": "a1",
+            "to": "b1",
+            "label": "dashed",
+            "style": "dashed",
+            "direction": "both",
+            "packets": true
+          }
+        },
+        {
+          "id": "a2",
+          "type": "Node",
+          "place": {
+            "col": 1,
+            "row": 5,
+            "w": 3,
+            "h": 2
+          },
+          "enter": "B04",
+          "props": {
+            "label": "Worker"
+          }
+        },
+        {
+          "id": "b2",
+          "type": "Node",
+          "place": {
+            "col": 10,
+            "row": 5,
+            "w": 3,
+            "h": 2
+          },
+          "enter": "B04",
+          "props": {
+            "label": "API server"
+          }
+        },
+        {
+          "id": "l2",
+          "type": "Link",
+          "enter": "B04+0.5",
+          "props": {
+            "from": "a2",
+            "to": "b2",
+            "label": "reverse-tunnel",
+            "style": "reverse-tunnel",
+            "dialAt": "B04+1.2",
+            "flowAt": "B04+2.5"
+          }
+        }
+      ],
+      "start": 27,
+      "duration": 9
+    },
+    {
+      "id": "S05",
+      "title": "Compare",
+      "beats": [
+        "B05"
+      ],
+      "elements": [
+        {
+          "id": "cmp",
+          "type": "Compare",
+          "place": {
+            "col": 1,
+            "row": 1,
+            "w": 12,
+            "h": 4
+          },
+          "enter": "B05",
+          "props": {
+            "left": {
+              "heading": "Standalone",
+              "items": [
+                {
+                  "text": "Dedicated machines",
+                  "at": "B05+0.5"
+                },
+                {
+                  "text": "A quorum of nodes",
+                  "at": "B05+1.5"
+                }
+              ]
+            },
+            "right": {
+              "heading": "Hosted",
+              "items": [
+                {
+                  "text": "Pods",
+                  "at": "B05+2.5"
+                },
+                {
+                  "text": "A namespace",
+                  "at": "B05+3"
+                }
+              ]
+            },
+            "divider": "arrow",
+            "emphasis": "right"
+          }
+        },
+        {
+          "id": "note",
+          "type": "Callout",
+          "place": {
+            "col": 1,
+            "row": 5,
+            "w": 12,
+            "h": 2
+          },
+          "enter": "B05+3",
+          "props": {
+            "text": "Machines → pods",
+            "kind": "point"
+          }
+        }
+      ],
+      "start": 36,
+      "duration": 9
+    },
+    {
+      "id": "S06",
+      "title": "Steps and Counter",
+      "beats": [
+        "B06"
+      ],
+      "elements": [
+        {
+          "id": "st",
+          "type": "Steps",
+          "place": {
+            "col": 1,
+            "row": 1,
+            "w": 12,
+            "h": 2
+          },
+          "enter": "B06",
+          "props": {
+            "items": [
+              {
+                "text": "NodePool scales",
+                "at": "B06+0.5"
+              },
+              {
+                "text": "GET /ignition + token",
+                "at": "B06+1.5"
+              },
+              {
+                "text": "kubelet joins",
+                "at": "B06+3"
+              },
+              {
+                "text": "Node ready",
+                "at": "B06+6"
+              }
+            ]
+          }
+        },
+        {
+          "id": "k1",
+          "type": "Counter",
+          "place": {
+            "col": 1,
+            "row": 3,
+            "w": 6,
+            "h": 2
+          },
+          "enter": "B06",
+          "props": {
+            "from": 0,
+            "to": 78,
+            "unit": "pods",
+            "label": "per control plane",
+            "startAt": "B06+1",
+            "endAt": "B06+2"
+          }
+        },
+        {
+          "id": "k2",
+          "type": "Counter",
+          "place": {
+            "col": 7,
+            "row": 3,
+            "w": 6,
+            "h": 2
+          },
+          "enter": "B06",
+          "props": {
+            "from": 0,
+            "to": 4.8,
+            "unit": "vCPU",
+            "format": "1dp",
+            "startAt": "B06+1",
+            "endAt": "B06+3.8"
+          }
+        },
+        {
+          "id": "sv",
+          "type": "Steps",
+          "place": {
+            "col": 1,
+            "row": 5,
+            "w": 6,
+            "h": 2
+          },
+          "enter": "B06",
+          "props": {
+            "orientation": "vertical",
+            "items": [
+              {
+                "text": "Ask",
+                "at": "B06+0.5"
+              },
+              {
+                "text": "Get",
+                "at": "B06+2"
+              }
+            ]
+          }
+        },
+        {
+          "id": "cnote",
+          "type": "Callout",
+          "place": {
+            "col": 7,
+            "row": 5,
+            "w": 6,
+            "h": 2
+          },
+          "enter": "B06+1",
+          "props": {
+            "text": "Vertical steps on the left",
+            "kind": "note"
+          }
+        }
+      ],
+      "start": 45,
+      "duration": 9
+    },
+    {
+      "id": "S07",
+      "title": "CodeBlock and Callout",
+      "beats": [
+        "B07"
+      ],
+      "elements": [
+        {
+          "id": "code",
+          "type": "CodeBlock",
+          "place": {
+            "col": 1,
+            "row": 1,
+            "w": 7,
+            "h": 4
+          },
+          "enter": "B07",
+          "props": {
+            "language": "yaml",
+            "title": "nodepool.yaml",
+            "code": "kind: NodePool\nspec:\n  clusterName: demo\n  replicas: 2\n  platform:\n    type: Agent",
+            "highlight": [
+              {
+                "lines": [
+                  4
+                ],
+                "at": "B07+2"
+              }
+            ]
+          }
+        },
+        {
+          "id": "k-p",
+          "type": "Callout",
+          "place": {
+            "col": 8,
+            "row": 1,
+            "w": 5,
+            "h": 1
+          },
+          "enter": "B07+1",
+          "props": {
+            "text": "A point",
+            "kind": "point"
+          }
+        },
+        {
+          "id": "k-w",
+          "type": "Callout",
+          "place": {
+            "col": 8,
+            "row": 2,
+            "w": 5,
+            "h": 1
+          },
+          "enter": "B07+1",
+          "props": {
+            "text": "A warning",
+            "kind": "warning"
+          }
+        },
+        {
+          "id": "k-n",
+          "type": "Callout",
+          "place": {
+            "col": 8,
+            "row": 3,
+            "w": 5,
+            "h": 1
+          },
+          "enter": "B07+1",
+          "props": {
+            "text": "A note",
+            "kind": "note"
+          }
+        },
+        {
+          "id": "pod-a",
+          "type": "Pod",
+          "place": {
+            "col": 1,
+            "row": 5,
+            "w": 6,
+            "h": 2
+          },
+          "enter": "B07+1",
+          "props": {
+            "name": "etcd"
+          }
+        },
+        {
+          "id": "k-a",
+          "type": "Callout",
+          "enter": "B07+2",
+          "props": {
+            "text": "Pointing at a pod",
+            "kind": "point",
+            "anchor": "pod-a"
+          }
+        }
+      ],
+      "start": 54,
+      "duration": 9
+    },
+    {
+      "id": "S08",
+      "title": "ResourceCard",
+      "beats": [
+        "B08"
+      ],
+      "elements": [
+        {
+          "id": "rc1",
+          "type": "ResourceCard",
+          "place": {
+            "col": 1,
+            "row": 2,
+            "w": 4,
+            "h": 4
+          },
+          "enter": "B08",
+          "props": {
+            "kind": "HostedCluster",
+            "name": "demo",
+            "fields": [
+              {
+                "k": "release",
+                "v": "5.0",
+                "highlight": true,
+                "at": "B08+2"
+              },
+              {
+                "k": "platform",
+                "v": "Agent"
+              }
+            ]
+          }
+        },
+        {
+          "id": "rc2",
+          "type": "ResourceCard",
+          "place": {
+            "col": 5,
+            "row": 2,
+            "w": 4,
+            "h": 4
+          },
+          "enter": "B08",
+          "highlight": [
+            {
+              "at": "B08+2",
+              "until": "B08+7"
+            }
+          ],
+          "props": {
+            "kind": "NodePool",
+            "name": "demo-workers",
+            "fields": [
+              {
+                "k": "replicas",
+                "v": "2"
+              }
+            ]
+          }
+        },
+        {
+          "id": "rc3",
+          "type": "ResourceCard",
+          "place": {
+            "col": 9,
+            "row": 2,
+            "w": 4,
+            "h": 4
+          },
+          "enter": "B08",
+          "props": {
+            "kind": "Secret",
+            "name": "token",
+            "badge": "created for you"
+          }
+        }
+      ],
+      "start": 63,
+      "duration": 9
+    },
+    {
+      "id": "S09",
+      "title": "A platform row",
+      "beats": [
+        "B09"
+      ],
+      "layout": "row",
+      "elements": [
+        {
+          "id": "pl0",
+          "type": "ResourceCard",
+          "enter": "B09+0.0",
+          "props": {
+            "variant": "platform",
+            "kind": "Agent",
+            "name": "Bare metal"
+          }
+        },
+        {
+          "id": "pl1",
+          "type": "ResourceCard",
+          "enter": "B09+0.6",
+          "props": {
+            "variant": "platform",
+            "kind": "OpenShift Virtualization",
+            "name": "Worker VMs"
+          }
+        },
+        {
+          "id": "pl2",
+          "type": "ResourceCard",
+          "enter": "B09+1.2",
+          "props": {
+            "variant": "platform",
+            "kind": "AWS",
+            "name": "EC2 workers"
+          }
+        },
+        {
+          "id": "pl3",
+          "type": "ResourceCard",
+          "enter": "B09+1.8",
+          "props": {
+            "variant": "platform",
+            "kind": "Azure",
+            "name": "Azure VMs",
+            "badge": "GA in 5.0"
+          }
+        },
+        {
+          "id": "pl4",
+          "type": "ResourceCard",
+          "enter": "B09+2.4",
+          "props": {
+            "variant": "platform",
+            "kind": "ROSA with HCP",
+            "name": "Managed"
+          }
+        }
+      ],
+      "start": 72,
+      "duration": 9
+    },
+    {
+      "id": "S10",
+      "title": "Operator",
+      "beats": [
+        "B10"
+      ],
+      "elements": [
+        {
+          "id": "op",
+          "type": "Operator",
+          "place": {
+            "col": 1,
+            "row": 2,
+            "w": 4,
+            "h": 4
+          },
+          "enter": "B10",
+          "props": {
+            "name": "Control Plane Operator",
+            "reconciles": [
+              "o1",
+              "o2",
+              "o3"
+            ]
+          }
+        },
+        {
+          "id": "o1",
+          "type": "Pod",
+          "place": {
+            "col": 8,
+            "row": 1,
+            "w": 4,
+            "h": 2
+          },
+          "enter": "B10+0.5",
+          "props": {
+            "name": "kube-apiserver"
+          }
+        },
+        {
+          "id": "o2",
+          "type": "Pod",
+          "place": {
+            "col": 8,
+            "row": 3,
+            "w": 4,
+            "h": 2
+          },
+          "enter": "B10+0.5",
+          "props": {
+            "name": "etcd"
+          }
+        },
+        {
+          "id": "o3",
+          "type": "Pod",
+          "place": {
+            "col": 8,
+            "row": 5,
+            "w": 4,
+            "h": 2
+          },
+          "enter": "B10+0.5",
+          "props": {
+            "name": "scheduler"
+          }
+        }
+      ],
+      "start": 81,
+      "duration": 9
+    },
+    {
+      "id": "S11",
+      "title": "Focus on one node",
+      "beats": [
+        "B11"
+      ],
+      "elements": [
+        {
+          "id": "fc",
+          "type": "Cluster",
+          "place": {
+            "col": 1,
+            "row": 1,
+            "w": 12,
+            "h": 6
+          },
+          "enter": "B11",
+          "props": {
+            "label": "Standalone",
+            "kind": "standalone"
+          },
+          "children": [
+            {
+              "id": "fn1",
+              "type": "Node",
+              "enter": "B11+0.3",
+              "props": {
+                "label": "Node 1",
+                "role": "control-plane"
+              },
+              "children": [
+                {
+                  "id": "fp1",
+                  "type": "Pod",
+                  "enter": "B11+0.6",
+                  "props": {
+                    "name": "etcd"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "fn2",
+              "type": "Node",
+              "enter": "B11+0.3",
+              "props": {
+                "label": "Node 2",
+                "role": "control-plane"
+              },
+              "children": [
+                {
+                  "id": "fp2",
+                  "type": "Pod",
+                  "enter": "B11+0.6",
+                  "props": {
+                    "name": "etcd"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "fn3",
+              "type": "Node",
+              "enter": "B11+0.3",
+              "props": {
+                "label": "Node 3",
+                "role": "control-plane"
+              },
+              "children": [
+                {
+                  "id": "fp3",
+                  "type": "Pod",
+                  "enter": "B11+0.6",
+                  "props": {
+                    "name": "etcd"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "focus",
+          "type": "Focus",
+          "enter": "B11+1.5",
+          "props": {
+            "target": "fn2",
+            "until": "B11+7"
+          }
+        }
+      ],
+      "start": 90,
+      "duration": 9
+    },
+    {
+      "id": "S12",
+      "title": "Outro",
+      "beats": [
+        "B12"
+      ],
+      "elements": [
+        {
+          "id": "out11",
+          "type": "Outro",
+          "enter": "B12",
+          "props": {
+            "lines": [
+              {
+                "text": "A control plane is a workload",
+                "at": "B12+0.5"
+              },
+              {
+                "text": "Machines became pods",
+                "at": "B12+2"
+              }
+            ],
+            "sources": [
+              {
+                "publisher": "HyperShift docs",
+                "title": "Architecture"
+              }
+            ]
+          }
+        }
+      ],
+      "start": 99,
+      "duration": 9
+    },
+    {
+      "id": "S13",
+      "title": "Outro with the footnote",
+      "beats": [
+        "B13"
+      ],
+      "elements": [
+        {
+          "id": "out12",
+          "type": "Outro",
+          "enter": "B13",
+          "props": {
+            "lines": [
+              {
+                "text": "A control plane is a workload",
+                "at": "B13+0.5"
+              },
+              {
+                "text": "Machines became pods",
+                "at": "B13+2"
+              }
+            ],
+            "sources": [
+              {
+                "publisher": "HyperShift docs",
+                "title": "Architecture"
+              }
+            ],
+            "footnote": "Personal views only. The opinions in this video are mine, not my employer's."
+          }
+        }
+      ],
+      "start": 108,
+      "duration": 12.0
+    }
+  ]
+}

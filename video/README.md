@@ -1,4 +1,6 @@
-# video: tools for Empire's Video workflow
+# video: tools for Empire's Video and Explainer workflows
+
+## Video
 
 Music videos for Paul's songs, made on Romulus. The workflow is
 `Empire/Workflows/Video.md` in the vault; these are the scripts its stages run. Not a
@@ -18,6 +20,15 @@ stow package: the stages call them at `~/dotfiles/video/`.
 Everything for a run lives in `~/.empire/video/<topic>/` on Romulus: the master copy,
 `keyframes/`, `clips/`, `timeline/`, `voice/`, `cuts/`. Nothing is overwritten: a redo
 moves the old file aside and every round's cut is a new file.
+
+## Explainer
+
+Narrated, animated-diagram episodes for the catdevtech channel, also on Romulus. The
+workflow is `Empire/Workflows/Explainer.md`; `explainer.py` is what its scenes and render
+stages run, and [remotion/src/explainer/README.md](remotion/src/explainer/README.md) is
+what their agents read. A run's files live in `~/.empire/explainer/<topic>/`.
+`forbidden-terms.txt` lists what may not appear in a disclaimer or title card. Nothing to
+set up beyond the list below; `explainer.py doctor` checks it.
 
 ## Setup on Romulus (done 9 Dec 2026)
 

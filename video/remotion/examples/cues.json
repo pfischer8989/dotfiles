@@ -1,0 +1,10 @@
+{
+  "voice": {"beats": [
+    {"id": "B05", "scene": 2, "start": 10, "duration": 8, "included": true},
+    {"id": "B06", "scene": 2, "start": 18.5, "duration": 4, "included": true},
+    {"id": "B07", "scene": 2, "included": false}
+  ]},
+  "scenes": [{"id": "S03", "start": 10, "duration": 13.4}],
+  "cues": {"B05": 10, "B05+1.5": 11.5, "B05-0.25": 9.75, "B05@40%": 13.2, "B05@40%+1": 14.2, "B05$": 18, "B05$-0.5": 17.5, "S03": 10, "S03@50%": 16.7, "S03$": 23.4, "B06": 18.5},
+  "errors": ["B07", "B99", "B05+", "B05@40", "5.0", "", "kubelet"]
+}

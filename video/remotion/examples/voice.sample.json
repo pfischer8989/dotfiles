@@ -1,0 +1,111 @@
+{
+  "total_s": 116,
+  "narration_file": null,
+  "gap_scene_s": 1,
+  "beats": [
+    {
+      "id": "B01",
+      "scene": 1,
+      "scene_title": "TitleCard",
+      "included": true,
+      "start": 0,
+      "duration": 8
+    },
+    {
+      "id": "B02",
+      "scene": 2,
+      "scene_title": "Cluster and Node",
+      "included": true,
+      "start": 9,
+      "duration": 8
+    },
+    {
+      "id": "B03",
+      "scene": 3,
+      "scene_title": "Pod and Namespace",
+      "included": true,
+      "start": 18,
+      "duration": 8
+    },
+    {
+      "id": "B04",
+      "scene": 4,
+      "scene_title": "Link",
+      "included": true,
+      "start": 27,
+      "duration": 8
+    },
+    {
+      "id": "B05",
+      "scene": 5,
+      "scene_title": "Compare",
+      "included": true,
+      "start": 36,
+      "duration": 8
+    },
+    {
+      "id": "B06",
+      "scene": 6,
+      "scene_title": "Steps and Counter",
+      "included": true,
+      "start": 45,
+      "duration": 8
+    },
+    {
+      "id": "B07",
+      "scene": 7,
+      "scene_title": "CodeBlock and Callout",
+      "included": true,
+      "start": 54,
+      "duration": 8
+    },
+    {
+      "id": "B08",
+      "scene": 8,
+      "scene_title": "ResourceCard",
+      "included": true,
+      "start": 63,
+      "duration": 8
+    },
+    {
+      "id": "B09",
+      "scene": 9,
+      "scene_title": "A platform row",
+      "included": true,
+      "start": 72,
+      "duration": 8
+    },
+    {
+      "id": "B10",
+      "scene": 10,
+      "scene_title": "Operator",
+      "included": true,
+      "start": 81,
+      "duration": 8
+    },
+    {
+      "id": "B11",
+      "scene": 11,
+      "scene_title": "Focus on one node",
+      "included": true,
+      "start": 90,
+      "duration": 8
+    },
+    {
+      "id": "B12",
+      "scene": 12,
+      "scene_title": "Outro",
+      "included": true,
+      "start": 99,
+      "duration": 8
+    },
+    {
+      "id": "B13",
+      "scene": 13,
+      "scene_title": "Outro with the footnote",
+      "included": true,
+      "start": 108,
+      "duration": 8
+    }
+  ]
+}
