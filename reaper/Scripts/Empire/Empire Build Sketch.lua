@@ -11,6 +11,7 @@ local HERE = ({ R.get_action_context() })[2]:match("^(.*)[/\\]")
 package.path = HERE .. "/empire_panel/?.lua;" .. package.path
 local core = require("core")
 local project = require("project")
+local latency = require("latency")
 
 local SKETCHES = os.getenv("HOME") .. "/.empire/reaper/sketches"
 local COLORS = { R.ColorToNative(92, 140, 214), R.ColorToNative(224, 160, 70), R.ColorToNative(120, 190, 120),
@@ -58,7 +59,7 @@ end
 -- Registers the scripts a sketch uses and starts the launcher if it's stopped.
 local function register_scripts()
   for _, name in ipairs({ "Empire Build Master", "Empire Sketch Next Section", "Empire Sketch Previous Section",
-                          "Empire Unmask", "Empire Tracking Mode" }) do
+                          "Empire Unmask", "Empire Tracking Mode", "Empire Split Outputs" }) do
     R.AddRemoveReaScript(true, 0, HERE .. "/" .. name .. ".lua", true)
   end
   local launcher = R.AddRemoveReaScript(true, 0, HERE .. "/Empire Sketch Launcher.lua", true)
@@ -80,6 +81,7 @@ local function build(path, doc)
   R.Main_openProject("template:noprompt:" .. template)
   local starts = core.sketch_starts(doc)
   project.set_tempo_map(setup, starts)
+  latency.park(false) -- LANDR and Curves wait for the mix: their latency gets in the way
   local loaded = R.time_precise()
 
   local tracks, templates = {}, {}

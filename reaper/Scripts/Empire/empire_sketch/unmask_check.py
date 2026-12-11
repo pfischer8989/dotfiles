@@ -3,6 +3,8 @@
 REAPER can be shut. It can't hear a patch, so it finds what the writing causes.
 
     unmask_check.py <master.RPP> <out folder> [--primary <drum track>]
+        (the primary kit is Oblivion Drums, a track named War Drums or Oblivion..., when
+        there is one, else the track named Drums)
     unmask_check.py pick <out folder> 1,3,4      writes unmask.changes.json with those
 
 Writes unmask.md and unmask.json: numbered suggestions, worst first, and what to leave
@@ -97,7 +99,9 @@ def primary_kit(tracks, wanted=None):
             if t["name"] == wanted:
                 return t
         raise SystemExit(f"no drum track called {wanted} (drums: {', '.join(t['name'] for t in drums) or 'none'})")
-    return max(drums, key=lambda t: ((t["name"] == "Drums") * 2 + bool(t.get("kit"))), default=None)
+    # Oblivion Drums leads in CognitionHertz songs, as the part War Drums or by its own name
+    oblivion = [t for t in drums if any(k in t["name"].lower() for k in ("oblivion", "war drum"))]
+    return oblivion[0] if oblivion else max(drums, key=lambda t: ((t["name"] == "Drums") * 2 + bool(t.get("kit"))), default=None)
 
 
 def check(project, primary_name=None):

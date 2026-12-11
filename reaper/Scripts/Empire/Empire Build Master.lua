@@ -15,6 +15,7 @@ package.path = HERE .. "/empire_panel/?.lua;" .. package.path
 local core = require("core")
 local project = require("project")
 local unmask = require("unmask")
+local latency = require("latency")
 
 local SKETCHES = os.getenv("HOME") .. "/.empire/reaper/sketches"
 local REQUEST, RESULT = SKETCHES .. "/master-request", SKETCHES .. "/master-result.json"
@@ -95,6 +96,7 @@ local function build()
   R.Main_openProject("noprompt:" .. master)
   R.SetProjExtState(0, "empire", "role", "master") -- the launcher leaves a master alone
   unmask.off(unmask.TRACKING)
+  latency.park(false) -- LANDR and Curves wait for the mix: their latency gets in the way
 
   R.Undo_BeginBlock()
   R.PreventUIRefresh(1)

@@ -6,6 +6,7 @@
 -- the mode, so turning a mode off is deleting those. Faders are never touched.
 
 local M = {}
+local latency = require("latency")
 
 M.UNMASK, M.TRACKING = "Empire Unmask", "Empire Tracking"
 
@@ -35,6 +36,9 @@ function M.role(t)
   if t.instrument and (guitar or guitar_clips) and bus ~= "guitar" then return "guide" end
   if guitar or bus == "guitar" then return "guitar" end
   if bus == "drums" or has(name, "drum", "perc", "kick", "snare") then return "drums" end
+  for _, parent in ipairs(t.parents) do
+    if has(parent:lower(), "drum", "perc", "kit") then return "drums" end -- a kit's output tracks
+  end
   if bus == "bass" then return "bass" end
   if bus == "vocal" or has(name, "vox", "vocal") then return "vocal" end
   if bus == "drone" or has(name, "drone") then return "drone" end
@@ -66,13 +70,16 @@ function M.kits(tracks)
       if starts(t.name, "kick") then kit.kick = kit.kick or i end
       if starts(t.name, "snare") then kit.snare = kit.snare or i end
       if t.name == "Drums" or tracks[root].name == "Drums" then kit.named = true end
+      local names = (t.name .. " " .. tracks[root].name):lower()
+      if has(names, "oblivion", "war drum") then kit.oblivion = true end
     end
   end
   return order
 end
 
--- The kit the others make room for: the one chosen, or the one that looks most like a
--- whole kit. chosen is a track index.
+-- The kit the others make room for: the one chosen, else Oblivion Drums (CognitionHertz's
+-- war drums, usually a part called War Drums), else the one that looks most like a whole
+-- kit. chosen is a track index.
 function M.primary(tracks, kits, chosen)
   if chosen then
     for _, kit in ipairs(kits) do
@@ -82,7 +89,7 @@ function M.primary(tracks, kits, chosen)
   end
   local best, best_score = nil, -1
   for _, kit in ipairs(kits) do
-    local score = (kit.kick and 2 or 0) + (kit.snare and 1 or 0) + (kit.named and 1 or 0)
+    local score = (kit.kick and 2 or 0) + (kit.snare and 1 or 0) + (kit.named and 1 or 0) + (kit.oblivion and 8 or 0)
     if score > best_score then best, best_score = kit, score end
   end
   return best
@@ -243,7 +250,14 @@ end
 
 function M.is_on(mode)
   local on = false
-  each_track(function(track) on = on or find_fx(track, mode) ~= nil end)
+  each_track(function(track)
+    on = on or find_fx(track, mode) ~= nil
+      or (mode == M.TRACKING and (text(track, "P_EXT:empire_tracking") ~= "" or text(track, "P_EXT:empire_offline") ~= ""))
+  end)
+  if mode == M.TRACKING then
+    local _, master = R.GetSetMediaTrackInfo_String(R.GetMasterTrack(0), "P_EXT:empire_offline", "", false)
+    on = on or master ~= ""
+  end
   return on
 end
 
@@ -287,6 +301,7 @@ end
 
 -- Takes a mode off every track of the open project.
 function M.off(mode)
+  if mode == M.TRACKING then latency.restore() end
   each_track(function(track)
     for fx = R.TrackFX_GetCount(track) - 1, 0, -1 do
       local _, name = R.TrackFX_GetNamedConfigParm(track, fx, "renamed_name")
@@ -368,7 +383,9 @@ function M.tracking_on()
       notes[#notes + 1] = tracks[i].name .. ": muted (guitar guide)"
     end
   end
-  return notes, #plan + #mute
+  local parked = latency.park(true)
+  for _, name in ipairs(parked) do notes[#notes + 1] = name .. ": offline (too much latency to play along)" end
+  return notes, #plan + #mute + #parked
 end
 
 -- A toggle script: registers itself, runs, and shows on its button whether it's on.

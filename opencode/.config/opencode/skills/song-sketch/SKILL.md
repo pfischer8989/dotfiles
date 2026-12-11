@@ -87,6 +87,10 @@ thing and keep the rest. Keep the script with your artifacts.
     `Synth - Zebralette 3`, `Synth - Zebra HZ`, `Synth - SynthMaster 2`;
   - pads: `Pad - Diva`, `Pad - Zebra 3`, `Pad - Pigments`, `Pad - Hive`;
   - drones: `Drone - Zebra 3`, `Drone - Zebra HZ`, `Drone - Pigments`;
+  - kits saved from Kontakt (`Oblivion Drums`, `Analog Hybrid Drums` and the like,
+    when Paul has saved them): a folder with a track per pad output. Write these as
+    General MIDI too unless the brief gives the kit's own notes; their pads sit on
+    C1-D#2 (36-51).
   - samplers: `Kontakt 8`, `Komplete Kontrol`. They load empty: Paul loads the
     library, so write for what the brief says it will be (piano, strings,
     choir) and keep to that instrument's real range. A template named after a
@@ -145,8 +149,9 @@ of one part has to work with any option of another.**
    sitting in the same octaves mask each other.
    When the brief has a real guitar, its range is taken wherever it plays: synths and
    orchestra go an octave above it or leave.
-   With more than one kit, one is primary (`Drums`) and the rest are flavour: accents,
-   fills and the gaps, not the primary's kick and snare hits again. Under a double kick
+   With more than one kit, one is primary and the rest are flavour: accents, fills and
+   the gaps, not the primary's kick and snare hits again. For CognitionHertz the primary
+   is Oblivion Drums (the `War Drums` part); Superior Drummer and Atlas are flavour. Under a double kick
    every sixteenth is taken, so a second kit plays a few big accents a bar.
 7. **Sections have to differ when they change.** Going into a bigger section,
    something must change at the bar it arrives. Don't let the section before it
@@ -265,8 +270,10 @@ python3 ~/dotfiles/reaper/Scripts/Empire/empire_sketch/unmask_check.py pick <out
 python3 ~/dotfiles/reaper/Scripts/Empire/empire_sketch/apply_changes.py "<song>" <out folder>/unmask.changes.json
 ```
 
-One kit is primary, the part named `Drums` unless `--primary "<part>"` says otherwise,
-and the others are flavour. Bass locked to a double kick is the style in Paul's heavy
+One kit is primary and the others are flavour. In CognitionHertz songs that's Oblivion
+Drums (Kontakt; the part is usually `War Drums`), with Superior Drummer and Atlas as
+flavour; the check picks a part named War Drums or Oblivion... first, then `Drums`, and
+`--primary "<part>"` overrides it. Bass locked to a double kick is the style in Paul's heavy
 songs, so don't rewrite it: **Empire Unmask**, a switch Paul runs in REAPER, ducks the
 bass under the kick and the other kits under the primary, and high-passes the synths.
 

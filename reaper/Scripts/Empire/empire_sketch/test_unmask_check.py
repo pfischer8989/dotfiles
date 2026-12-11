@@ -36,11 +36,12 @@ KEYS = track("Orchestra", [[0, 52, 3840, 70]])
 BASS = track("Bass", [[0, 37, 900, 100]])
 
 r = u.check(project(DRUMS, WAR, BASS))
-check("primary", r["primary"], "Drums")
-check("war drums give way", [s["change"] for s in r["suggestions"]],
+check("oblivion's war drums lead", r["primary"], "War Drums")
+r = u.check(project(DRUMS, WAR, BASS), "Drums")
+check("drums give way", [s["change"] for s in r["suggestions"]],
       [{"op": "yield", "section": "Hook", "part": "War Drums", "to": "Drums"}])
 check("bass on the kick is noted, not changed", any("Bass starts on a kick 4 times" in n for n in r["notes"]), True)
-check("another primary", u.check(project(DRUMS, WAR), "War Drums")["primary"], "War Drums")
+check("another primary", u.check(project(DRUMS, WAR), "Drums")["primary"], "Drums")
 
 r = u.check(project(PAD, KEYS))
 check("two parts in one octave", {s["change"]["op"] for s in r["suggestions"]}, {"move"})

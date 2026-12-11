@@ -11,7 +11,13 @@ local function T(name, o)
   tracks[#tracks + 1] = t
   return t
 end
+local master = { name = "MASTER", fx = {}, ext = {}, val = {} }
 reaper = setmetatable({
+  GetMasterTrack = function() return master end,
+  TrackFX_GetFXName = function(t, fx) return true, t.fx[fx + 1][1] end,
+  TrackFX_GetOffline = function(t, fx) return t.fx[fx + 1].offline == true end,
+  TrackFX_SetOffline = function(t, fx, v) t.fx[fx + 1].offline = v end,
+  TrackFX_GetFXGUID = function(t, fx) return "{fx" .. tostring(t.fx[fx + 1]):sub(8) .. "}" end,
   CountTracks = function() return #tracks end,
   GetTrack = function(_, i) return tracks[i + 1] end,
   GetParentTrack = function(t) return t.parent end,
@@ -111,8 +117,8 @@ local function fx_of(t, mode)
 end
 local kick_sends = #kick.sends
 
-local notes, count, primary = U.unmask_on(nil)
-check("the whole kit is primary", primary, sd)
+local notes, count, primary = U.unmask_on(sd_main)
+check("the kit chosen is primary", primary, sd)
 check("nothing on the primary kick", fx_of(kick, U.UNMASK), nil)
 check("bass ducks its low end", fx_of(bass, U.UNMASK).p[5], -5)
 check("bass ducks under the kick only", #bass.recv, 1)
@@ -130,7 +136,11 @@ check("guitars untouched", #gtr.fx, 0)
 check("returns untouched", #verb.fx, 0)
 check("on", U.is_on(U.UNMASK), true)
 
+master.fx[1] = { "VST3: LANDR Mastering Pro (LANDR)", p = {} }
+local bus = T("BUSX", { fx = { "VST3: Curves Resolve Stereo (Waves)" } })
+bus.fx[1].offline = true -- you took it offline yourself
 U.tracking_on()
+check("LANDR goes offline", master.fx[1].offline, true)
 check("tracking turns drums down", fx_of(kick, U.TRACKING).p[4], -4)
 check("and war drums once", fx_of(war, U.TRACKING).p[4], -4)
 check("and scoops synths", fx_of(orch, U.TRACKING).p[2], -6)
@@ -138,6 +148,8 @@ check("guide muted", arp.val.B_MUTE, 1)
 check("guitar left alone", #gtr.fx, 0)
 U.off(U.TRACKING)
 check("guide back", arp.val.B_MUTE, 0)
+check("LANDR back online", master.fx[1].offline, false)
+check("one you took offline stays offline", bus.fx[1].offline, true)
 check("tracking off leaves unmask on", U.is_on(U.UNMASK) and not U.is_on(U.TRACKING), true)
 arp.val.B_MUTE = 1
 U.tracking_on(); U.off(U.TRACKING)
@@ -152,8 +164,11 @@ check("kick's own sends kept", #kick.sends, kick_sends)
 check("instrument kept", #bass.fx, 1)
 check("kit outputs still wired", #kick.recv + #snare.recv, 2)
 
+check("a kit's output track is drums by its folder", role("Low Boom 5/6", { "War Drums", "SYNTHS" }), "drums")
+local ob = { { name = "Drums", source = true, role = "drums", up = {} }, { name = "War Drums", source = true, role = "drums", up = {} } }
+check("oblivion's war drums are primary by default", U.primary(ob, U.kits(ob)).root, 2)
 U.unmask_on(war)
-check("choosing the war drums makes the other kit duck", fx_of(sd, U.UNMASK).p[7], -4)
+check("choosing the war drums (the default too) makes the other kit duck", fx_of(sd, U.UNMASK).p[7], -4)
 check("bass follows the chosen kit", bass.recv[1].P_SRCTRACK, war)
 U.off(U.UNMASK)
 

@@ -18,6 +18,16 @@
 -- FXChains/Empire/Instruments/<Folder>/<Name>.RfxChain and the build makes a
 -- track template <Folder>/<Name> from it, with the channel strip after it.
 -- A chain saved straight in Instruments/ goes in the Samplers folder.
+-- A chain saved in Instruments/Drums/ becomes a kit: a folder with the instrument and a
+-- track per stereo output after the main one, like Atlas Kit. Set up the outputs in the
+-- plugin before saving the chain (in Kontakt: Outputs, +, 16 stereo; then each pad's
+-- routing button in Oblivion Drums or Analog Hybrid Drums). The tracks are named from a
+-- <Name>.outputs file beside the chain, one name a line from the second pair on (Kick,
+-- Snare, ...), else from the plugin's output names. Any other saved chain with a
+-- .outputs file is split the same way.
+--
+-- LANDR Mastering Pro and Curves Resolve are built offline: their latency gets in the
+-- way of playing and writing. Put them online to mix or master.
 --
 -- Every instrument track has bx_console AMEK 9099, with TB Equalizer Pro last, after
 -- any saved chain. Presswerk is only on synth tracks, since the console has a compressor.
@@ -38,6 +48,8 @@ local R = reaper
 local HERE = ({ R.get_action_context() })[2]:match("^(.*)[/\\]")
 package.path = HERE .. "/empire_panel/?.lua;" .. package.path
 local core = require("core")
+local kit_outputs = require("kit")
+local latency = require("latency")
 local RES = R.GetResourcePath()
 local TT = RES .. "/TrackTemplates/Empire"
 local PT = RES .. "/ProjectTemplates"
@@ -315,6 +327,17 @@ local function vocal(name, sends, o)
 end
 
 -- An instrument from a chain you saved (see the top): the chain, then the strip.
+-- A saved instrument with an output per drum or sound: see the top.
+local function saved_kit(name, file, folder, names)
+  return function()
+    local t = track(name, { color = COLOR[folder], midi = true })
+    if R.TrackFX_AddByName(t, file, false, -1) < 0 then say("  ! could not load chain " .. file) end
+    local made, children = kit_outputs.split(t, { names = names, ext = "folder=" .. folder .. ";vca=" .. folder,
+      add_fx = function(child) addfx(child, "amek") addfx(child, "eq") end })
+    if not made then say("  ! " .. name .. " stays one track: " .. children) else say("  " .. name .. ": " .. #children .. " output tracks") end
+  end
+end
+
 local function saved_instrument(name, file, folder)
   return function()
     local t = track(name, { color = COLOR[folder], midi = true,
@@ -341,7 +364,9 @@ local function saved_instruments()
       local n = f:match("^(.*)%.RfxChain$")
       if n then
         local target = folder == "" and "Samplers" or folder
-        out[#out + 1] = { target, n, saved_instrument(n, d .. "/" .. f, FOLDER_BUS[target] or "SYNTHS") }
+        local names = kit_outputs.read_names(d .. "/" .. n .. ".outputs")
+        local build = (target == "Drums" or names) and saved_kit or saved_instrument
+        out[#out + 1] = { target, n, build(n, d .. "/" .. f, FOLDER_BUS[target] or "SYNTHS", names) }
       end
       i = i + 1
     end
@@ -503,6 +528,8 @@ local function project()
     if not chain(t, r[1], r[2]) then full_wet(t) end
   end
   chain(R.GetMasterTrack(0), "Mix Bus", MASTER)
+  local parked = latency.park(false)
+  if #parked > 0 then say("offline until the mix: " .. table.concat(parked, ", ")) end
   R.Main_SaveProjectEx(0, PT .. "/Empire Song.RPP", 0)
   say("project template: Empire Song")
 end
