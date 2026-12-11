@@ -143,6 +143,11 @@ of one part has to work with any option of another.**
    Report what you decided.
 6. **Keep registers apart.** Decide which range each part owns. Two parts
    sitting in the same octaves mask each other.
+   When the brief has a real guitar, its range is taken wherever it plays: synths and
+   orchestra go an octave above it or leave.
+   With more than one kit, one is primary (`Drums`) and the rest are flavour: accents,
+   fills and the gaps, not the primary's kick and snare hits again. Under a double kick
+   every sixteenth is taken, so a second kit plays a few big accents a bar.
 7. **Sections have to differ when they change.** Going into a bigger section,
    something must change at the bar it arrives. Don't let the section before it
    already use the same bass pattern and arpeggio density.
@@ -240,6 +245,30 @@ about how the song sounds, and audio tracks are listed as not read. A semitone
 rub is a place to listen, not an error: some of the best dark moments are one.
 Every number you quote must come from the facts file, and every bar number from
 there too.
+
+## Unmasking a master
+
+Paul's busy songs crowd before any mixing: kits double each other, parts share an
+octave. This finds what the notes cause, without a bounce. Run it on each new master:
+
+```bash
+python3 ~/dotfiles/reaper/Scripts/Empire/empire_sketch/unmask_check.py <master.RPP> <out folder>
+```
+
+It writes `unmask.md` and `unmask.json`: numbered suggestions, and crowding no octave
+fixes. Quote the suggestions worth making in your report, with their numbers, and say
+for each whether you agree and why; it counts notes and has no taste. Don't make any
+until Paul names them in a note. Then write the list and apply it:
+
+```bash
+python3 ~/dotfiles/reaper/Scripts/Empire/empire_sketch/unmask_check.py pick <out folder> 1,3
+python3 ~/dotfiles/reaper/Scripts/Empire/empire_sketch/apply_changes.py "<song>" <out folder>/unmask.changes.json
+```
+
+One kit is primary, the part named `Drums` unless `--primary "<part>"` says otherwise,
+and the others are flavour. Bass locked to a double kick is the style in Paul's heavy
+songs, so don't rewrite it: **Empire Unmask**, a switch Paul runs in REAPER, ducks the
+bass under the kick and the other kits under the primary, and high-passes the synths.
 
 ## Checking a mix
 

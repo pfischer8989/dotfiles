@@ -21,6 +21,7 @@ local R = reaper
 local HERE = ({ R.get_action_context() })[2]:match("^(.*)[/\\]")
 package.path = HERE .. "/empire_panel/?.lua;" .. package.path
 local core = require("core")
+local unmask = require("unmask")
 
 local SKETCHES = os.getenv("HOME") .. "/.empire/reaper/sketches"
 local REQUEST, RESULT = SKETCHES .. "/mix-request.json", SKETCHES .. "/mix-result.json"
@@ -337,6 +338,7 @@ local function bounce(request)
   if open_file ~= request.mix then
     return answer({ ok = false, message = "REAPER didn't open " .. request.mix })
   end
+  unmask.off(unmask.TRACKING) -- the copy's: turned down for recording, not for the mix
   local tracks = {}
   for i = 0, R.CountTracks(0) - 1 do
     local t = R.GetTrack(0, i)
@@ -414,6 +416,9 @@ local function print_pass(request)
     here = nil
   end
 
+  if unmask.is_on(unmask.TRACKING) then
+    return answer({ ok = false, message = "Empire Tracking Mode is on in the mix session. Turn it off and save, then try again." })
+  end
   local tracks, roles = {}, {}
   for i = 0, R.CountTracks(0) - 1 do
     local t = R.GetTrack(0, i)

@@ -1,0 +1,105 @@
+desc:Empire Unmask
+// Put on tracks by Empire Unmask and Empire Tracking Mode: a high-pass, a wide dip,
+// a level, and a duck that follows whatever is sent to channels 15/16 (a kick, say).
+// "Low duck" turns down only what's under its frequency. The duck finds its own
+// threshold: it compares the key with the key's own recent peaks.
+
+slider1:0<0,400,1>High-pass (Hz, 0 = off)
+slider2:1500<100,8000,1>Dip at (Hz)
+slider3:0<-12,0,0.1>Dip (dB)
+slider4:0.6<0.2,4,0.01>Dip width (Q)
+slider5:0<-24,0,0.1>Level (dB)
+slider6:0<-18,0,0.1>Low duck (dB)
+slider7:120<40,400,1>Low duck under (Hz)
+slider8:0<-18,0,0.1>Whole duck (dB)
+slider9:90<20,500,1>Duck release (ms)
+
+in_pin:L
+in_pin:R
+in_pin:3
+in_pin:4
+in_pin:5
+in_pin:6
+in_pin:7
+in_pin:8
+in_pin:9
+in_pin:10
+in_pin:11
+in_pin:12
+in_pin:13
+in_pin:14
+in_pin:Key L
+in_pin:Key R
+out_pin:L
+out_pin:R
+
+@init
+env = 0; peak = 0; amount = 0; low_l = 0; low_r = 0;
+hl1 = hl2 = hr1 = hr2 = 0;
+dl1 = dl2 = dr1 = dr2 = 0;
+
+@slider
+use_hp = slider1 >= 10;
+use_hp ? (
+  w = 2 * $pi * slider1 / srate;
+  alpha = sin(w) / (2 * 0.7071);
+  c = cos(w);
+  a0 = 1 + alpha;
+  hb0 = (1 + c) / 2 / a0;
+  hb1 = -(1 + c) / a0;
+  hb2 = hb0;
+  ha1 = -2 * c / a0;
+  ha2 = (1 - alpha) / a0;
+);
+use_dip = slider3 < -0.01;
+use_dip ? (
+  w = 2 * $pi * slider2 / srate;
+  alpha = sin(w) / (2 * max(slider4, 0.1));
+  c = cos(w);
+  g = 10 ^ (slider3 / 40);
+  a0 = 1 + alpha / g;
+  db0 = (1 + alpha * g) / a0;
+  db1 = -2 * c / a0;
+  db2 = (1 - alpha * g) / a0;
+  da1 = db1;
+  da2 = (1 - alpha / g) / a0;
+);
+level = 10 ^ (slider5 / 20);
+use_duck = slider6 < -0.01 || slider8 < -0.01;
+to_low = slider6 * log(10) / 20;
+to_all = slider8 * log(10) / 20;
+low_c = 1 - exp(-2 * $pi * slider7 / srate);
+fall = exp(-1000 / (max(slider9, 1) * srate));
+forget = exp(-1 / (4 * srate));
+glide = 1 - exp(-1 / (0.003 * srate));
+per_db = 20 / log(10);
+
+@sample
+l = spl0; r = spl1;
+use_hp ? (
+  x = l; l = hb0 * x + hl1; hl1 = hb1 * x - ha1 * l + hl2; hl2 = hb2 * x - ha2 * l;
+  x = r; r = hb0 * x + hr1; hr1 = hb1 * x - ha1 * r + hr2; hr2 = hb2 * x - ha2 * r;
+);
+use_dip ? (
+  x = l; l = db0 * x + dl1; dl1 = db1 * x - da1 * l + dl2; dl2 = db2 * x - da2 * l;
+  x = r; r = db0 * x + dr1; dr1 = db1 * x - da1 * r + dr2; dr2 = db2 * x - da2 * r;
+);
+use_duck ? (
+  key = max(abs(spl14), abs(spl15));
+  env = max(key, env * fall);
+  peak = max(max(key, peak * forget), 0.003);
+  // 1 at the key's recent peak, 0 from 18 dB under it
+  want = 1 + log(max(env, 0.000001) / peak) * per_db / 18;
+  want = max(0, min(1, want));
+  amount += (want - amount) * glide;
+  low_l += low_c * (l - low_l);
+  low_r += low_c * (r - low_r);
+  cut = exp(to_low * amount) - 1;
+  l += cut * low_l;
+  r += cut * low_r;
+  all = exp(to_all * amount);
+  l *= all;
+  r *= all;
+);
+spl0 = l * level;
+spl1 = r * level;

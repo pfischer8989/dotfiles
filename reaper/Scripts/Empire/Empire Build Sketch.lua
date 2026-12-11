@@ -57,7 +57,8 @@ end
 
 -- Registers the scripts a sketch uses and starts the launcher if it's stopped.
 local function register_scripts()
-  for _, name in ipairs({ "Empire Build Master", "Empire Sketch Next Section", "Empire Sketch Previous Section" }) do
+  for _, name in ipairs({ "Empire Build Master", "Empire Sketch Next Section", "Empire Sketch Previous Section",
+                          "Empire Unmask", "Empire Tracking Mode" }) do
     R.AddRemoveReaScript(true, 0, HERE .. "/" .. name .. ".lua", true)
   end
   local launcher = R.AddRemoveReaScript(true, 0, HERE .. "/Empire Sketch Launcher.lua", true)

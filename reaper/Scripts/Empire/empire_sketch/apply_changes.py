@@ -10,6 +10,14 @@ The file holds {"schema": "empire.changes/v1", "changes": [...]}, applied in ord
     {"op": "pick",  "section": "Hook", "part": "Stabs", "option": "B"}
     {"op": "clear", "part": "Drums", "bars": [104, 104]}
     {"op": "add",   "part": "Lead", "bar": 103, "notes": [[0, 76, 0, 480, 90]]}
+    {"op": "move",  "section": "Rage", "part": "Orchestra", "semitones": 12}
+    {"op": "yield", "section": "Rage", "part": "War Drums", "to": "Drums"}
+
+"move" shifts a part's notes in a section, by whole octaves in practice. "yield" makes a
+drum part leave room for the primary one: where its kick or snare lands on the same
+moment as the primary's, it goes; any other hit on a primary kick or snare gets quieter.
+When nearly every hit lands on one, quieter would only turn it down, so it keeps its
+accents (its loudest hits, or the ones on the beat if they're all as loud) instead.
 
 Bars are song bars, and both ends of "bars" count. Notes are [start, pitch, channel,
 length, velocity] like a sketch's, with start in ticks from the start of "bar" and
@@ -37,8 +45,29 @@ KIT_FROM_GM = {"Atlas Kit": ({35: 36, 36: 36, 37: 43, 38: 37, 39: 38, 40: 37, 41
                               45: 42, 46: 40, 47: 42, 48: 42, 49: 48, 50: 42, 51: 49, 69: 41, 70: 41}, 43)}
 
 
+SAME_HIT_TICKS = 60  # a sixty-fourth: two drums this close sound as one
+SOFTEN = 0.6
+ALWAYS_TOGETHER = 0.9  # of a kit's hits on the primary's
+ACCENTS = 0.4  # at most this share of them are accents
+
+
 class ChangeError(Exception):
     pass
+
+
+def kind_of(pitch, kit, strict=False):
+    """"kick", "snare" or None, for a drum note. With strict, only on a kit whose
+    notes are known: a Kontakt library's notes can be any drum."""
+    if strict and not kit:
+        return None
+    name = rm.KIT_NAMES.get(kit, rm.DRUM_NAMES).get(pitch, "")
+    return next((k for k in ("kick", "snare") if name.startswith(k)), None)
+
+
+def drum_kinds(notes, kit):
+    """Where a kit's kicks and snares are: (start, kind), snares first."""
+    hits = [(n[0], kind_of(n[1], kit)) for n in notes]
+    return sorted((h for h in hits if h[1]), key=lambda h: (h[1] != "snare", h[0]))
 
 
 def kit_note(kit, pitch):
@@ -79,6 +108,18 @@ def _loop(notes, loop_ticks, length):
             if at < length:
                 out.append([at, p, c, min(l, length - at), v])
     return out
+
+
+def flavour(notes, kinds):
+    """The hits a kit that always plays with the primary keeps, or None if it doesn't."""
+    on = [n for n in notes if any(abs(at - n[0]) <= SAME_HIT_TICKS for at, _ in kinds)]
+    if not notes or len(on) < ALWAYS_TOGETHER * len(notes):
+        return None
+    loud = sorted((n[4] for n in notes), reverse=True)[max(0, int(len(notes) * ACCENTS) - 1)]
+    kept = [n for n in notes if n[4] >= loud]
+    if len(kept) > len(notes) * 0.6:
+        kept = [n for n in notes if n[0] % PPQ < SAME_HIT_TICKS]
+    return kept
 
 
 class Plan:
@@ -180,6 +221,41 @@ class Plan:
                 raise ChangeError(f"a note from bar {bar} starts after {section['name']} ends")
             entry["notes"].append([base + s, kit_note(track.get("kit", ""), p), c, min(l, length - base - s), v])
 
+    def move(self, section, part, semitones):
+        entry = self._flat(part, self._section_named(section))
+        if not isinstance(semitones, int) or isinstance(semitones, bool):
+            raise ChangeError(f"semitones {semitones!r} isn't a whole number")
+        for n in entry["notes"]:
+            n[1] += semitones
+            if not 0 <= n[1] <= 127:
+                raise ChangeError(f"moving {part} by {semitones} goes out of range")
+
+    def yield_to(self, section, part, to):
+        where = self._section_named(section)
+        mine, primary = self._track(part), self._track(to)
+        changed = self.touched.get((to, section))
+        if changed is None:
+            lead = self._existing(to, where)[0]
+        elif changed.get("loop_bars"):
+            lead = _loop(changed["notes"], changed["loop_bars"] * where["bar_ticks"], where["bars"] * where["bar_ticks"])
+        else:
+            lead = changed["notes"]
+        kinds = drum_kinds(lead, primary.get("kit", ""))
+        entry = self._flat(part, where)
+        accents = flavour(entry["notes"], kinds)
+        if accents is not None:
+            entry["notes"] = accents
+            return
+        kept = []
+        for n in entry["notes"]:
+            hit = next((k for at, k in kinds if abs(at - n[0]) <= SAME_HIT_TICKS), None)
+            if hit and kind_of(n[1], mine.get("kit", ""), True) == hit:
+                continue
+            if hit:
+                n = n[:4] + [max(1, round(n[4] * SOFTEN))]
+            kept.append(n)
+        entry["notes"] = kept
+
     def entries(self):
         for entry in self.touched.values():
             entry["notes"].sort()
@@ -197,6 +273,10 @@ def make_plan(project, sketch, changes):
                 plan.clear(change["part"], change["bars"][0], change["bars"][1])
             elif op == "add":
                 plan.add(change["part"], change["bar"], change["notes"])
+            elif op == "move":
+                plan.move(change["section"], change["part"], change["semitones"])
+            elif op == "yield":
+                plan.yield_to(change["section"], change["part"], change["to"])
             else:
                 raise ChangeError(f"unknown op {op}")
         except (KeyError, IndexError, TypeError, ValueError) as err:

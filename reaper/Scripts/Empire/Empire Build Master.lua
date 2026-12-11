@@ -14,6 +14,7 @@ local HERE = ({ R.get_action_context() })[2]:match("^(.*)[/\\]")
 package.path = HERE .. "/empire_panel/?.lua;" .. package.path
 local core = require("core")
 local project = require("project")
+local unmask = require("unmask")
 
 local SKETCHES = os.getenv("HOME") .. "/.empire/reaper/sketches"
 local REQUEST, RESULT = SKETCHES .. "/master-request", SKETCHES .. "/master-result.json"
@@ -93,6 +94,7 @@ local function build()
   R.Main_OnCommand(40859, 0) -- new project tab
   R.Main_openProject("noprompt:" .. master)
   R.SetProjExtState(0, "empire", "role", "master") -- the launcher leaves a master alone
+  unmask.off(unmask.TRACKING)
 
   R.Undo_BeginBlock()
   R.PreventUIRefresh(1)

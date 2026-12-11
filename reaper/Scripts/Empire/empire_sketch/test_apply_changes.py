@@ -90,6 +90,27 @@ check("and notes it was edited", e[0]["name"], "Hook Bass B: gallop, edited")
 e = plan({"op": "add", "part": "Bass", "bar": 8, "notes": [[0, 50, 0, 99999, 90]]})
 check("a long note stops at the section's end", [n for n in e[0]["notes"] if n[1] == 50], [[11520, 50, 0, 3840, 90]])
 
+e = plan({"op": "move", "section": "Hook", "part": "Bass", "semitones": 12})
+check("move shifts a section's notes", sorted({n[1] for n in e[0]["notes"]}), [53])
+
+
+def two_kits(kit):
+    p = project()
+    p["tracks"].append({"name": "War Drums", "kit": kit, "items": [clip(5, [[10, 36, 120, 100], [960, 36, 120, 100], [0, 41, 120, 100]])]})
+    return ac.make_plan(p, SKETCH, [{"op": "yield", "section": "Hook", "part": "War Drums", "to": "Drums"}])[0]["notes"]
+
+
+check("yield drops a kick on the primary's kick, softens the rest, keeps the gaps", two_kits("Atlas Kit")[:3],
+      [[0, 41, 0, 120, 60], [960, 36, 0, 120, 100], [7680, 41, 0, 120, 60]])
+check("a kit whose notes aren't known is only softened", [n[4] for n in two_kits("")[:3]], [60, 60, 100])
+
+always = [[k * 240, 37, 0, 120, 110 if k % 4 == 0 else 80] for k in range(16)]
+kicks = [(k * 240, "kick") for k in range(16)]
+check("a kit always on the primary keeps its accents", [n[0] for n in ac.flavour(always, kicks)], [0, 960, 1920, 2880])
+flat = [n[:4] + [100] for n in always]
+check("or the beat, when it's all as loud", [n[0] for n in ac.flavour(flat, kicks)], [0, 960, 1920, 2880])
+check("a kit with hits of its own isn't cut to accents", ac.flavour(always, kicks[:8]), None)
+
 
 def refused(*changes):
     try:
