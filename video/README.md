@@ -12,6 +12,7 @@ stow package: the stages call them at `~/dotfiles/video/`.
 | `shot.py keyframe` | shots | a still with FLUX 3 Klein in Phosphene (default; FLUX Kommunity licence, commercial under USD 5M), or `--engine mflux` for FLUX.2 klein **4B** (Apache-2.0) |
 | `shot.py clip` | shots | a clip with Phosphene (LTX-2.5), resumable, heartbeat lines, waits ≤ 9 min per call (exit 75 = still rendering, call again) |
 | `shot.py cloud` | shots | a Grok Imagine clip (xAI), or with `--provider openrouter` any OpenRouter video model (720p, no generated audio, actual cost recorded); refused if it would pass the run's cap; every call in `cloud-ledger.json` |
+| `shot.py blender` | shots | a local 3D shot: renders a bpy scene script headless in Blender (EEVEE by default) to `clips/shot-NN-blender.mp4`, resumable; start from `blender/example_hall.py` |
 | `shot.py status` | shots | every shot's engine, status, render time and cost |
 | `cut.py sheet` | shots, edit | contact sheet JPG of the clips, or of a cut with timecodes |
 | `cut.py render` | edit | renders a timeline JSON with the Remotion composition in `remotion/` |
