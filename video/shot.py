@@ -9,6 +9,9 @@
     shot.py cloud    --dir V --shot 3 --prompt "..." --cap 5 [--image ...] [--seconds 5]
                      [--provider xai|openrouter] [--model ...] [--resolution 720p]
                      [--heartbeat ...] [--max-wait 540]
+    shot.py blender  --dir V --shot 3 --prompt "..." --scene V/blender/shot-03.py [--seconds 5]
+                     [--resolution 1080p] [--render eevee|cycles] [--samples 64] [--seed 7]
+                     [--heartbeat ...] [--max-wait 540]
     shot.py status   --dir V
 
 V is the run's video folder (~/.empire/video/<topic>). Keyframes go to V/keyframes/,
@@ -33,6 +36,11 @@ as the shot, an explicit resolution (720p or lower) and aspect ratio, and no gen
 audio; prices the clip from the model's SKUs and refuses past --cap (the same ledger as
 Grok Imagine); then replaces the estimate with the job's actual usage.cost. Resumable
 like a clip (exit 75). Never a Hailuo model.
+blender: renders the shot's scene script (which builds the set, lights, camera and
+animation with bpy; blender_shot.py says what it gets) headless in Blender, EEVEE by
+default, to PNG frames in V/blender/shot-NN/ and then V/clips/shot-NN-blender.mp4. Blender
+keeps rendering if the call times out (exit 75); a rerun waits on it, or carries on from
+the last frame if it stopped. $0.
 """
 
 import argparse
@@ -243,6 +251,125 @@ def cmd_clip(args):
                seed=params.get("seed", rec.get("seed")), finished_at=now())
     save(rec_path, rec)
     beat(args, f"done {final} in {row.get('elapsed_sec')} s")
+    return 0
+
+
+# ---------- blender (local 3D, $0) ----------
+
+BLENDER_APP = "/Applications/Blender.app/Contents/MacOS/Blender"
+BLENDER_SIZES = {"720p": 720, "1080p": 1080}
+
+
+def blender_bin():
+    for b in (os.environ.get("BLENDER"), BLENDER_APP, shutil.which("blender")):
+        if b and os.path.exists(b):
+            return b
+    raise SystemExit("Blender isn't installed (no /Applications/Blender.app; set BLENDER=...)")
+
+
+def alive(pid):
+    if not pid:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    try:  # a finished child we started is a zombie until reaped
+        return os.waitpid(pid, os.WNOHANG) == (0, 0)
+    except ChildProcessError:
+        return True
+
+
+def frames_done(frames):
+    files = glob.glob(os.path.join(frames, "f_*.png"))
+    for f in files:
+        if os.path.getsize(f) == 0:  # cut short mid-write: render it again
+            os.remove(f)
+    return len([f for f in files if os.path.exists(f)])
+
+
+def log_tail(path, n=12):
+    try:
+        with open(path, errors="replace") as f:
+            return "".join(f.readlines()[-n:])
+    except OSError:
+        return ""
+
+
+def cmd_blender(args):
+    rec_path = os.path.join(args.dir, "clips", f"shot-{args.shot:02d}-blender.json")
+    final = os.path.join(args.dir, "clips", f"shot-{args.shot:02d}-blender.mp4")
+    work = os.path.join(args.dir, "blender", f"shot-{args.shot:02d}")
+    frames, log = os.path.join(work, "frames"), os.path.join(work, "blender.log")
+    os.makedirs(os.path.dirname(rec_path), exist_ok=True)
+    rec = load(rec_path, {})
+    if rec.get("status") == "done" and os.path.exists(final) and not args.redo:
+        print(f"done already: {final} (--redo to render it again)")
+        return 0
+    short = BLENDER_SIZES[args.resolution]
+    w, h = (int(x) for x in args.aspect.split(":"))
+    width, height = ((round(short * w / h) // 2 * 2, short) if w >= h else (short, round(short * h / w) // 2 * 2))
+    total = max(1, round(args.seconds * args.fps))
+    fresh = args.redo or rec.get("status") not in ("rendering", "failed") or rec.get("frames") != total
+    if fresh:
+        if os.path.exists(work):
+            os.replace(work, f"{work}-{int(time.time())}")
+        os.makedirs(frames)
+        shutil.copy(args.scene, os.path.join(work, "scene.py"))
+        seed = args.seed if args.seed is not None else int.from_bytes(os.urandom(3), "big")
+        rec = {"shot": args.shot, "engine": "blender", "model": f"Blender ({args.render})", "prompt": args.prompt,
+               "scene": os.path.join(work, "scene.py"), "seconds": args.seconds, "fps": args.fps, "frames": total,
+               "size": f"{width}x{height}", "render": args.render, "samples": args.samples, "seed": seed,
+               "cost": 0, "status": "rendering", "queued_at": now(), "started": time.time()}
+    if not alive(rec.get("pid")) and frames_done(frames) < total:
+        cmd = [blender_bin(), "-b", "--factory-startup", "--python-exit-code", "3",
+               "--python", os.path.join(os.path.dirname(os.path.abspath(__file__)), "blender_shot.py"), "--",
+               "--scene", rec["scene"], "--frames", frames, "--seconds", str(args.seconds), "--fps", str(args.fps),
+               "--width", str(width), "--height", str(height), "--render", args.render, "--seed", str(rec["seed"])]
+        if args.samples:
+            cmd += ["--samples", str(args.samples)]
+        with open(log, "a") as lf:
+            proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                    start_new_session=True)  # keeps rendering if this call times out
+        rec.update(pid=proc.pid, status="rendering")
+        save(rec_path, rec)
+        beat(args, f"Blender {args.render} {width}x{height}, {total} frames, started (pid {proc.pid})")
+    deadline, last = time.time() + args.max_wait, 0.0
+    while True:
+        done = frames_done(frames)
+        running = alive(rec.get("pid"))
+        if done >= total and not running:
+            break
+        if not running:
+            rec.update(status="failed", error=log_tail(log))
+            save(rec_path, rec)
+            beat(args, f"Blender stopped at frame {done} of {total}; the end of {log}:\n{log_tail(log)}")
+            return 1
+        if time.time() - last >= 30:
+            beat(args, f"blender frame {done}/{total}")
+            last = time.time()
+        if time.time() > deadline:
+            beat(args, "still rendering; run the same command again to keep waiting")
+            return STILL_RUNNING
+        time.sleep(2)
+    if os.path.exists(final):
+        os.replace(final, final.replace(".mp4", f"-{int(time.time())}.mp4"))
+    enc = subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(args.fps), "-i",
+                          os.path.join(frames, "f_%04d.png"), "-frames:v", str(total), "-c:v", "libx264",
+                          "-pix_fmt", "yuv420p", "-crf", "16", "-movflags", "+faststart", final + ".tmp.mp4"],
+                         capture_output=True, text=True)
+    if enc.returncode != 0:
+        rec.update(status="failed", error=enc.stderr[-800:])
+        save(rec_path, rec)
+        raise SystemExit(f"ffmpeg couldn't make the MP4: {enc.stderr[-800:]}")
+    os.replace(final + ".tmp.mp4", final)
+    rec.update(status="done", file=final, render_seconds=round(time.time() - rec.get("started", time.time())),
+               finished_at=now())
+    rec.pop("pid", None)
+    save(rec_path, rec)
+    beat(args, f"done {final} in {rec['render_seconds']} s")
     return 0
 
 
@@ -545,7 +672,7 @@ def cmd_status(args):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("keyframe", "clip", "cloud", "status"):
+    for name in ("keyframe", "clip", "cloud", "blender", "status"):
         s = sub.add_parser(name)
         s.add_argument("--dir", required=True, help="the run's video folder, ~/.empire/video/<topic>")
         if name == "status":
@@ -566,6 +693,13 @@ def main(argv=None):
             s.add_argument("--seconds", type=float, default=5)
         if name == "clip":
             s.add_argument("--quality", default="standard")
+        if name == "blender":
+            s.add_argument("--scene", required=True, help="the shot's scene script (bpy): set, lights, camera, animation")
+            s.add_argument("--aspect", default="16:9")
+            s.add_argument("--resolution", choices=sorted(BLENDER_SIZES), default="1080p")
+            s.add_argument("--fps", type=int, default=24)
+            s.add_argument("--render", choices=["eevee", "cycles"], default="eevee")
+            s.add_argument("--samples", type=int, help="render samples (EEVEE or Cycles); the engine's default if unset")
         if name == "cloud":
             s.add_argument("--cap", type=float, required=True, help="the run's cloud cap in dollars, from the note")
             s.add_argument("--provider", choices=["xai", "openrouter"], default="xai",
@@ -576,7 +710,8 @@ def main(argv=None):
             s.add_argument("--resolution", default="720p")
     args = p.parse_args(argv)
     args.dir = os.path.abspath(os.path.expanduser(args.dir))
-    return {"keyframe": cmd_keyframe, "clip": cmd_clip, "cloud": cmd_cloud, "status": cmd_status}[args.cmd](args)
+    return {"keyframe": cmd_keyframe, "clip": cmd_clip, "cloud": cmd_cloud, "blender": cmd_blender,
+            "status": cmd_status}[args.cmd](args)
 
 
 if __name__ == "__main__":

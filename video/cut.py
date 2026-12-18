@@ -94,14 +94,14 @@ def cmd_sheet(args):
         frames, labels = [], []
         if args.clips:
             clips = sorted(p for p in glob.glob(os.path.join(args.clips, "shot-*.mp4"))
-                           if re.fullmatch(r"shot-\d+(-cloud)?\.mp4", os.path.basename(p)))
+                           if re.fullmatch(r"shot-\d+(-cloud|-blender)?\.mp4", os.path.basename(p)))
             if not clips:
                 raise SystemExit(f"no shot-NN.mp4 clips in {args.clips}")
             for c in clips:
                 f = os.path.join(tmp, os.path.basename(c) + ".png")
                 grab(c, duration(c) / 2, f)
                 frames.append(f)
-                labels.append(os.path.basename(c)[5:-4].replace("-cloud", " cloud"))
+                labels.append(os.path.basename(c)[5:-4].replace("-cloud", " cloud").replace("-blender", " blender"))
         else:
             with open(args.timeline) as fh:
                 tl = json.load(fh)
