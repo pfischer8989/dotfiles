@@ -11,7 +11,7 @@ stow package: the stages call them at `~/dotfiles/video/`.
 | `song_map.py` | plan | tempo, beats, downbeats, sections (sketch, given or from the audio) and energy per bar → `song-map.json` |
 | `shot.py keyframe` | shots | a still with FLUX 3 Klein in Phosphene (default; FLUX Kommunity licence, commercial under USD 5M), or `--engine mflux` for FLUX.2 klein **4B** (Apache-2.0) |
 | `shot.py clip` | shots | a clip with Phosphene (LTX-2.5), resumable, heartbeat lines, waits ≤ 9 min per call (exit 75 = still rendering, call again) |
-| `shot.py cloud` | shots | a Grok Imagine clip, refused if it would pass the run's cap; every call in `cloud-ledger.json` |
+| `shot.py cloud` | shots | a Grok Imagine clip (xAI), or with `--provider openrouter` any OpenRouter video model (720p, no generated audio, actual cost recorded); refused if it would pass the run's cap; every call in `cloud-ledger.json` |
 | `shot.py status` | shots | every shot's engine, status, render time and cost |
 | `cut.py sheet` | shots, edit | contact sheet JPG of the clips, or of a cut with timecodes |
 | `cut.py render` | edit | renders a timeline JSON with the Remotion composition in `remotion/` |
@@ -43,5 +43,6 @@ uv pip install --python ~/.venvs/video/bin/python librosa soundfile numpy pillow
 Then, by hand: install the Phosphene Mac app (phosphene.video), download LTX-2.5 in its
 setup and accept the model licence there; the app must be open for the shots stage.
 For Grok Imagine (optional, capped): `XAI_API_KEY=...` in `~/.empire/xai.env`, mode 600.
+For OpenRouter (optional, capped): `OPENROUTER_API_KEY=...` in `~/.empire/openrouter.env`, mode 600.
 
 Run the Python scripts with `~/.venvs/video/bin/python`.
