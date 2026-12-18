@@ -67,11 +67,15 @@ links.new(vol.outputs["Volume"], nodes["World Output"].inputs["Volume"])
 # The cold shaft from the gap in the ceiling, plus a faint fill from the open end.
 bpy.ops.object.light_add(type="SPOT", location=(0, 0, 12))
 shaft = bpy.context.object.data
-shaft.energy, shaft.color, shaft.spot_size, shaft.spot_blend = 60000, (0.55, 0.72, 1.0), math.radians(16), 0.25
+shaft.energy, shaft.color, shaft.spot_size, shaft.spot_blend = 30000, (0.55, 0.72, 1.0), math.radians(16), 0.25
 shaft.shadow_soft_size = 0.3
-bpy.ops.object.light_add(type="AREA", location=(0, 24, 4), rotation=(math.radians(90), 0, 0))
+bpy.ops.object.light_add(type="AREA", location=(0, 19, 4), rotation=(math.radians(-90), 0, 0))  # faces the camera
 fill = bpy.context.object.data
-fill.energy, fill.color, fill.size = 3000, (0.4, 0.5, 0.7), 12
+fill.energy, fill.color, fill.size = 20000, (0.35, 0.45, 0.65), 12
+bpy.ops.object.light_add(type="POINT", location=(0, -14, 5))  # a little light on the near walls
+bpy.context.object.data.energy, bpy.context.object.data.color = 1500, (0.5, 0.6, 0.8)
+if hasattr(scene.eevee, "use_raytracing"):
+    scene.eevee.use_raytracing = True  # light bounces off the floor and walls
 
 # Camera: 35 mm, low, slow dolly toward the shaft.
 bpy.ops.object.camera_add(location=(0, -17, 1.6), rotation=(math.radians(86), 0, 0))
